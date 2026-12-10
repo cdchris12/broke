@@ -1,10 +1,11 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { supabaseCookieOptions } from "@/utils/supabase/config";
 
 export const createClient = () =>
   createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    { cookieOptions: { secure: process.env.NODE_ENV === "production", sameSite: "lax" } },
+    { cookieOptions: supabaseCookieOptions() },
   );
 
 // Saves user_metadata, then refreshes the session so the signed token (which pages read via getClaims) carries the

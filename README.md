@@ -110,6 +110,35 @@ Every sensitive setting also has a `<NAME>_FILE` runtime equivalent. A file valu
 
 See the [full configuration reference](docs/self-hosting.md#configuration-reference).
 
+## Self-hosted Supabase
+
+The optional Supabase overlay runs PostgreSQL, Auth, PostgREST, Studio, postgres-meta, and the default Envoy API gateway. Realtime, Storage, Edge Functions, analytics, and a pooler are not needed by broke. Mailpit captures sign-in emails locally. Your hosted Supabase values in `.env` can stay unchanged because the overlay supplies the app's self-hosted connection settings.
+
+Generate keys and passwords once. This requires Node.js 22.18 or newer and does not print secrets:
+
+```bash
+npm run supabase:init
+docker compose \
+  --env-file .env \
+  --env-file .env.supabase \
+  -f compose.yaml \
+  -f compose.supabase.yaml \
+  up -d
+```
+
+- broke remains at `http://localhost:3000`.
+- Supabase Studio is at `http://localhost:8000`. Its username and generated password are in `.env.supabase`.
+- Mailpit is at `http://localhost:8025`. Open the sign-in email there.
+- PostgreSQL is private to the Compose network. Its data and configuration use named volumes.
+
+After your first sign-in, set `DISABLE_SIGNUP=true` in `.env.supabase` and rerun the same Compose command. For production email, replace the Mailpit SMTP settings with your real SMTP provider. Do not expose Mailpit publicly.
+
+The default public Supabase URL is `http://localhost:8000`. When using Traefik, route a separate Supabase hostname to `supabase-gateway:8000`, then update `SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`, and `ADDITIONAL_REDIRECT_URLS` in `.env.supabase`. Keep the generated keys unchanged.
+
+For an existing `containers_frontend` Traefik network, set `DOMAIN0=example.com` in `.env` and also include `-f compose.traefik.yaml`. This attaches only the app and Supabase gateway to Traefik, creates `broke.example.com` and `supabase.example.com`, and removes the gateway's host port so it cannot conflict with another service on port 8000. Adjust the network and CrowdSec labels in that file if your deployment differs.
+
+Use this full overlay command for updates too, rather than plain `docker compose up -d`. See [Self-hosted Supabase operations](docs/self-hosting.md#self-hosted-supabase) for backups, switching back to hosted Supabase, and removal.
+
 ## Optional OpenAI-compatible AI
 
 Use llmman, LM Studio, or a hosted provider you trust by setting its API root and model in `.env`:

@@ -1,0 +1,34 @@
+# Optional routing for an existing Traefik deployment. The external network must already exist.
+# DOMAIN0 is the public suffix, for example DOMAIN0=example.com.
+services:
+  app:
+    networks:
+      - default
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=containers_frontend"
+      - "traefik.http.routers.broke.rule=Host(`broke.${DOMAIN0:?Set DOMAIN0 in .env}`)"
+      - "traefik.http.routers.broke.entrypoints=https"
+      - "traefik.http.routers.broke.middlewares=crowdsec@docker"
+      - "traefik.http.services.broke.loadbalancer.server.port=3000"
+
+  supabase-gateway:
+    networks:
+      - default
+      - traefik
+    # No host port is needed: Traefik reaches the gateway on the shared network.
+    # This also avoids collisions with an existing service on 127.0.0.1:8000.
+    ports: !override []
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=containers_frontend"
+      - "traefik.http.routers.supabase.rule=Host(`supabase.${DOMAIN0:?Set DOMAIN0 in .env}`)"
+      - "traefik.http.routers.supabase.entrypoints=https"
+      - "traefik.http.routers.supabase.middlewares=crowdsec@docker"
+      - "traefik.http.services.supabase.loadbalancer.server.port=8000"
+
+networks:
+  traefik:
+    external: true
+    name: containers_frontend

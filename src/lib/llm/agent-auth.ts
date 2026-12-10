@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { supabaseServerUrl } from "@/utils/supabase/config";
 
 // Tokens that let a CLI session's broke MCP server read one user's data (via /api/agent/*), and nothing else.
 // Each token holds the agent's OWN Supabase session (minted with a magic-link exchange), so refreshing it never
@@ -12,7 +13,7 @@ const g = globalThis as unknown as { __brokeAgent?: Map<string, Entry> };
 const tokens = (g.__brokeAgent ??= new Map<string, Entry>());
 
 const anon = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+  createClient(supabaseServerUrl(), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

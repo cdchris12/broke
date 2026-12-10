@@ -45,6 +45,7 @@ There is not yet a strict Content Security Policy. React escaping and AI-link va
 - The image pins Supabase's public Root 2021 CA. It is replaceable without rebuilding.
 - `sslmode=require` remains available when compatibility requires encryption without verification. The documented default is stronger.
 - Migration failure is visible in logs and prevents entrypoint completion.
+- The optional self-hosted Supabase stack keeps PostgreSQL on the private Compose network, requires API keys at the gateway, protects Studio with basic authentication, and binds its gateway and Mailpit UI to loopback by default.
 
 Supabase row-level security is not a substitute for protecting the service-role key. That key bypasses RLS and must never appear in a `NEXT_PUBLIC_` variable, client bundle, screenshot, or public log.
 
@@ -134,7 +135,7 @@ The repository checks include:
 - All pure `src/**/*.test.ts` test files, including new origin, TLS, and plan-prompt regression tests.
 - `git diff --check`, shell and JavaScript syntax checks.
 - A live PostgreSQL STARTTLS handshake with the pinned Supabase CA, returning `Verify return code: 0 (ok)`.
-- Compose rendering and [GitHub Actions run 48507914210](https://github.com/cdchris12/broke/actions/runs/48507914210): two consecutive plain `docker compose up -d` builds, health and header checks, UID 1000, a read-only root filesystem, and the expected upstream revision.
+- Compose rendering, self-hosted key-generation tests, and [GitHub Actions run 48507914210](https://github.com/cdchris12/broke/actions/runs/48507914210): two consecutive plain `docker compose up -d` builds, health and header checks, UID 1000, a read-only root filesystem, and the expected upstream revision. The current workflow also starts self-hosted Supabase and tests Auth, browser/server SSR session cookies, ES256 claims, PostgREST, migrations, and app health with a throwaway user.
 
 Available live tests, requiring throwaway Supabase users and sandbox credentials:
 

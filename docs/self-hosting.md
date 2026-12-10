@@ -32,7 +32,7 @@ Use one app replica. Agent tokens, some AI job state, and sync timers are in pro
 - A Supabase project. A dedicated project for broke is recommended.
 - A domain and public DNS only for internet-facing HTTPS.
 
-The host does not need Node.js, npm, or Git. The build uses the tools in the image and BuildKit's Git support.
+The host does not need Node.js, npm, or Git for a normal build. Node.js 22.18 or newer is needed only to generate the optional self-hosted Supabase keys. The build itself uses the tools in the image and BuildKit's Git support.
 
 ## Initial setup
 
@@ -54,7 +54,107 @@ The certificate is public, not a password. Download a replacement from **Supabas
 
 Keep the pooler hostname in `SUPABASE_DB_URL`. Node verifies that hostname against the certificate. Avoid `sslmode=disable` over untrusted networks. `sslmode=require` encrypts without authenticating the server, so prefer the default or `sslmode=verify-full`.
 
+## Self-hosted Supabase
+
+The default deployment can still use hosted Supabase. `compose.supabase.yaml` instead adds the Supabase services broke needs. It starts with a fresh database and does not copy hosted Supabase users or financial rows. Export and migrate that data separately before switching an existing installation.
+
+- PostgreSQL with persistent named volumes.
+- GoTrue Auth with ES256 session signing and a public JWKS endpoint.
+- PostgREST with the existing RLS policies and RPC functions.
+- Envoy, Supabase's default API gateway, for API-key validation and routing.
+- Studio and postgres-meta for administration.
+- Mailpit for local sign-in email testing.
+
+Realtime, Storage, Edge Functions, analytics, and a database pooler are not needed by broke and are not included.
+
+### Start the stack
+
+Generate `.env.supabase` once with Node.js 22.18 or newer:
+
+```bash
+npm run supabase:init
+```
+
+The file contains the PostgreSQL password, dashboard password, private JWT signing key, legacy JWT API keys, and opaque publishable/secret API keys. It is ignored by git and created with mode `0600`. Rerunning the generator preserves it, so normal restarts do not rotate keys or invalidate sessions.
+
+Start broke and Supabase:
+
+```bash
+docker compose \
+  --env-file .env \
+  --env-file .env.supabase \
+  -f compose.yaml \
+  -f compose.supabase.yaml \
+  up -d
+```
+
+The second env file takes precedence. The overlay also sets `SUPABASE_SERVER_URL=http://supabase-gateway:8000`, so server-side clients use the private Compose network while browsers use `SUPABASE_PUBLIC_URL`.
+
+Open:
+
+- broke at `http://localhost:3000`.
+- Studio at `http://localhost:8000`, using `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` from `.env.supabase`.
+- Mailpit at `http://localhost:8025` to read the first sign-in email.
+
+After the first sign-in, set `DISABLE_SIGNUP=true` in `.env.supabase` and rerun the same Compose command. This is the self-hosted equivalent of disabling sign-ups in hosted Supabase.
+
+### Public URLs and production email
+
+For a public Traefik route, send a separate Supabase hostname to `supabase-gateway:8000` and update these values together in `.env.supabase`:
+
+```dotenv
+SUPABASE_PUBLIC_URL=https://supabase.example.com
+API_EXTERNAL_URL=https://supabase.example.com/auth/v1
+SITE_URL=https://money.example.com
+ADDITIONAL_REDIRECT_URLS=https://money.example.com/auth/callback
+```
+
+Keep `SUPABASE_SERVER_URL` managed by the overlay. Studio uses HTTP basic authentication, while the Auth and REST routes use the generated API keys. Do not expose PostgreSQL or Mailpit publicly.
+
+For an existing `containers_frontend` Traefik network, set `DOMAIN0=example.com` in `.env` and start with all three files:
+
+```bash
+docker compose \
+  --env-file .env \
+  --env-file .env.supabase \
+  -f compose.yaml \
+  -f compose.supabase.yaml \
+  -f compose.traefik.yaml \
+  up -d
+```
+
+This creates `broke.example.com` and `supabase.example.com`, attaches only the app and Supabase gateway to the external network, and removes the gateway's host-port mapping to avoid collisions with an existing service on port 8000. The other Supabase services stay on broke's private network. Adjust the network and CrowdSec labels in `compose.traefik.yaml` if your deployment differs.
+
+Mailpit is only an email catcher. For production, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL`, and `SMTP_SENDER_NAME` for a real SMTP provider. You can remove the `supabase-mail` service and its port in a small local Compose override if you no longer need it.
+
+The app connects directly to PostgreSQL over the private network with `sslmode=disable`. This is intentional because that network does not expose PostgreSQL. Do not publish the database port or reuse that setting for a connection over an untrusted network.
+
+### Backups and removal
+
+Back up both the database and `.env.supabase`. The keys are required to decrypt existing configuration and keep existing API credentials working. For a logical database backup:
+
+```bash
+docker compose --env-file .env.supabase -f compose.yaml -f compose.supabase.yaml \
+  exec -T supabase-db pg_dump -U postgres postgres > broke-supabase.sql
+```
+
+The `supabase-db-data` volume holds PostgreSQL data. `supabase-db-config` holds database configuration and encryption material. Back up both for a volume-level recovery, and test restores.
+
+To stop the self-hosted stack without deleting its data, use the full overlay command:
+
+```bash
+docker compose --env-file .env --env-file .env.supabase -f compose.yaml -f compose.supabase.yaml down
+```
+
+Include `-f compose.traefik.yaml` in the same position if you enabled that overlay.
+
+To return to hosted Supabase, stop that stack first, restore the hosted values in `.env`, and run plain `docker compose up -d`.
+
+**`down -v` permanently deletes the self-hosted PostgreSQL volumes, including Auth users and financial data.** Use it only after a verified backup and when you intentionally want a fresh installation.
+
 ## Updates and rollback
+
+When using `compose.supabase.yaml`, replace each plain `docker compose up -d` in this section with the full self-hosted overlay command shown above. This keeps the Supabase services in the same Compose project and applies their pinned-image updates too.
 
 ### What plain `docker compose up -d` updates
 
@@ -305,7 +405,8 @@ Cloud AI receives summaries, not every raw transaction. Free-form notes and mess
 Back up:
 
 - Supabase Postgres with Supabase's backup or point-in-time recovery features.
-- `.env` and the `secrets` directory in an encrypted backup.
+- `.env`, `.env.supabase` when present, and the `secrets` directory in an encrypted backup.
+- `supabase-db-data` and `supabase-db-config` when using the self-hosted Supabase overlay.
 - `src/data/card-referrals.json` if you customized referral links.
 
 Statement PDFs are parsed in the browser. They are not a required container volume. AI agent tokens and Next caches are disposable.

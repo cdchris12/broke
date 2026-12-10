@@ -9,6 +9,8 @@
     "app": "node scripts/start.mjs",
     "lint": "eslint",
     "migrate": "node --env-file=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "supabase:init": "node scripts/supabase-local.mjs",
+    "supabase:smoke": "node --env-file=.env.supabase scripts/supabase-smoke.mjs",
     "update": "node scripts/update.mjs"
   },
   "dependencies": {

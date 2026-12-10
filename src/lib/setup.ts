@@ -73,14 +73,14 @@ export async function checkAkahu(env: Record<string, string | undefined>) {
 export async function checkSupabase(env: Record<string, string | undefined>) {
   if (!supabaseReady(env)) return null;
   try {
-    const base = env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/$/, "");
+    const base = (process.env.SUPABASE_SERVER_URL || env.NEXT_PUBLIC_SUPABASE_URL)!.replace(/\/$/, "");
     const pub = await fetch(`${base}/auth/v1/settings`, { headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! }, signal: AbortSignal.timeout(5000) });
     if (!pub.ok) return { ok: false, message: "Supabase didn't accept the publishable key. Copy it again from API Keys." };
     const sec = await fetch(`${base}/rest/v1/`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY! }, signal: AbortSignal.timeout(5000) });
     if (!sec.ok) return { ok: false, message: "Supabase didn't accept the secret key. Copy it again from API Keys." };
     return { ok: true, message: "Connected." };
   } catch {
-    return { ok: false, message: "Couldn't reach that Project URL. Check it ends in .supabase.co." };
+    return { ok: false, message: "Couldn't reach that Supabase URL. Check that Auth and PostgREST are running and reachable." };
   }
 }
 

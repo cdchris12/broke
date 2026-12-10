@@ -32,6 +32,7 @@ COPY next.config.ts ./next.config.ts
 COPY src/middleware.ts ./src/middleware.ts
 COPY src/app/api/health ./src/app/api/health
 COPY src/lib/llm/providers.ts ./src/lib/llm/providers.ts
+COPY src/lib/llm/agent-auth.ts ./src/lib/llm/agent-auth.ts
 COPY src/lib/llm/config.ts ./src/lib/llm/config.ts
 COPY src/lib/llm/models.ts ./src/lib/llm/models.ts
 COPY src/lib/llm/openai-compat.ts ./src/lib/llm/openai-compat.ts
@@ -46,7 +47,10 @@ COPY src/app/api/assistant/route.ts ./src/app/api/assistant/route.ts
 COPY src/app/api/models/route.ts ./src/app/api/models/route.ts
 COPY src/app/api/plan/route.ts ./src/app/api/plan/route.ts
 COPY src/app/api/setup/env/route.ts ./src/app/api/setup/env/route.ts
+COPY src/app/api/setup/first-run/route.ts ./src/app/api/setup/first-run/route.ts
 COPY src/utils/supabase/client.ts ./src/utils/supabase/client.ts
+COPY src/utils/supabase/config.ts ./src/utils/supabase/config.ts
+COPY src/utils/supabase/admin.ts ./src/utils/supabase/admin.ts
 COPY src/utils/supabase/server.ts ./src/utils/supabase/server.ts
 COPY src/utils/supabase/middleware.ts ./src/utils/supabase/middleware.ts
 COPY src/components/Nav.tsx ./src/components/Nav.tsx

@@ -7,6 +7,8 @@ import { currentEnv, hasUsers } from "@/lib/setup";
 export async function GET() {
   const devLogin = process.env.NODE_ENV !== "production" && !!process.env.DEV_LOGIN_EMAIL;
   if (!isHosted() || (await hasUsers())) return NextResponse.json({ devLogin });
-  const ref = currentEnv().NEXT_PUBLIC_SUPABASE_URL?.match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  const env = currentEnv();
+  if (process.env.SUPABASE_SELF_HOSTED === "1") return NextResponse.json({ devLogin, supabase: env.NEXT_PUBLIC_SUPABASE_URL });
+  const ref = env.NEXT_PUBLIC_SUPABASE_URL?.match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
   return NextResponse.json({ devLogin, supabase: ref ? `https://supabase.com/dashboard/project/${ref}/auth/url-configuration` : "https://supabase.com/dashboard" });
 }

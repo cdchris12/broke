@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { sameOriginRequest } from "@/lib/request-security";
+import { supabaseCookieOptions, supabaseServerUrl } from "@/utils/supabase/config";
 
 // Same rule as lib/setup.ts isSet (kept inline: middleware can't import server-only code).
 const isSet = (v?: string) => !!v && !/^your[_-]|your-project|YOUR-PASSWORD/.test(v);
@@ -27,10 +28,10 @@ export async function updateSession(request: NextRequest) {
   request.headers.set("x-path", path);
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    supabaseServerUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      cookieOptions: { secure: process.env.NODE_ENV === "production", sameSite: "lax" },
+      cookieOptions: supabaseCookieOptions(),
       cookies: {
         getAll() {
           return request.cookies.getAll();
