@@ -48,9 +48,12 @@ assert.equal(localApiKey({ OPENAI_COMPATIBLE_API_KEY: "secret" }), "secret");
 assert.equal(localApiKey({ OPENAI_API_KEY: "standard-secret" }), "standard-secret");
 assert.equal(localApiKey({}), "local");
 p = get({ local: { reachable: true, models: ["discovered"] } }, { OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1", OPENAI_COMPATIBLE_MODEL: "trusted/model", OPENAI_COMPATIBLE_NAME: "llmman" });
-assert.equal(p.local.label, "llmman");
-assert.equal(p.local.model, "trusted/model");
-assert.equal(p.local.ready, true);
+assert.equal(p.openai.label, "llmman");
+assert.equal(p.openai.model, "trusted/model");
+assert.equal(p.openai.ready, true);
+assert.deepEqual(p.openai.models.map((m: { id: string }) => m.id), ["trusted/model", "discovered"], "the configured model stays selectable");
+p = get({ local: { reachable: true, models: [] } }, { OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1", OPENAI_COMPATIBLE_MODEL: "trusted/model" });
+assert.deepEqual(p.openai.models.map((m: { id: string }) => m.id), ["trusted/model"], "no /models endpoint is needed with an explicit model");
 
 const realFetch = globalThis.fetch;
 try {
@@ -61,6 +64,8 @@ try {
   const probe = await probeLocal({ OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1", OPENAI_COMPATIBLE_API_KEY: "secret", OPENAI_COMPATIBLE_MODEL: "trusted/model" });
   assert.equal(probe.reachable, true, "an explicit model works without a /models implementation");
   assert.deepEqual(probe.models, []);
+  globalThis.fetch = async () => new Response("unauthorized", { status: 401 });
+  assert.equal((await probeLocal({ OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1", OPENAI_COMPATIBLE_MODEL: "trusted/model" })).reachable, false, "bad credentials are not readiness");
   globalThis.fetch = async () => Response.json({ data: [{ id: "one" }, { id: 42 }, { id: "two" }] });
   assert.deepEqual((await probeLocal({ OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1" })).models, ["one", "two"]);
 } finally {

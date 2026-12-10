@@ -33,7 +33,7 @@ This was a code and configuration review, not a formal independent penetration t
 - Cookie-authenticated `POST`, `PUT`, `PATCH`, and `DELETE` routes have a central Origin, Host, scheme, and Fetch Site check.
 - Bearer-authenticated agent/helper routes and OAuth callbacks have their own appropriate handling.
 - Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive Permissions Policy, Cross-Origin Opener Policy, and HSTS.
-- Caddy restricts the virtual host to `BROKE_DOMAIN`, passes the public scheme, limits request bodies, and supports long streaming responses.
+- Your reverse proxy should restrict the virtual host, pass the public scheme, limit request bodies, and support long streaming responses.
 - The default app port is loopback-only. A public deployment should expose only the HTTPS proxy.
 
 There is not yet a strict Content Security Policy. React escaping and AI-link validation reduce XSS risk, but a nonce/hash-based CSP remains useful hardening.
@@ -68,7 +68,6 @@ Supabase row-level security is not a substitute for protecting the service-role 
 - No Docker socket is mounted into the app. A compromised app does not automatically control the host daemon.
 - `.env` files are excluded from build context. Runtime secret files avoid image-layer secrets.
 - The health endpoint reveals only liveness and does not require Supabase credentials.
-- The optional Caddy and Ollama images update when Compose starts them.
 
 A container is not a complete sandbox for a malicious upstream build. Package scripts and Next builds execute upstream code with build-container access. Runtime compromise is further constrained by the non-root, read-only configuration.
 
@@ -96,7 +95,7 @@ A fresh public site allows account creation until you disable it. The first visi
 
 ### Rate and concurrency limits are not exhaustive
 
-Caddy limits body size, but direct app access and expensive-route concurrency still need attention. Add proxy rate limits for login, pairing, and AI endpoints. Keep the app port private. The assistant bounds message count and images, but free-form text, helper chunks, and concurrent requests can still consume resources. Run one replica and watch memory.
+Configure body-size limits in your reverse proxy. Direct app access and expensive-route concurrency still need attention. Add proxy rate limits for login, pairing, and AI endpoints. Keep the app port private. The assistant bounds message count and images, but free-form text, helper chunks, and concurrent requests can still consume resources. Run one replica and watch memory.
 
 ### Vendor pagination is trusted input
 
@@ -104,7 +103,7 @@ Basiq and Belvo pagination can provide absolute URLs. A compromised vendor respo
 
 ### Host headers are part of local-only checks
 
-Some setup and local-agent checks use Host as a localhost signal. Use the included virtual-host restriction or configure your proxy's Host allowlist. Do not expose a development server with setup writes enabled to arbitrary Host headers.
+Some setup and local-agent checks use Host as a localhost signal. Configure your proxy's virtual-host restriction or Host allowlist. Do not expose a development server with setup writes enabled to arbitrary Host headers.
 
 ### Automatic updates trade review for speed
 
@@ -114,7 +113,7 @@ This deployment overlays specific reviewed files onto fresh upstream source. A f
 
 ### Backups and migrations matter
 
-An image rollback does not reverse SQL migrations. Back up Supabase, test restores, and retain `.env` and secret files securely. Caddy and Ollama volumes are replaceable, but losing them causes certificate or model downloads.
+An image rollback does not reverse SQL migrations. Back up Supabase, test restores, and retain `.env` and secret files securely. Back up your reverse-proxy certificates and configuration separately according to its own documentation.
 
 ### App-specific limitations
 
@@ -135,7 +134,7 @@ The repository checks include:
 - All pure `src/**/*.test.ts` test files, including new origin, TLS, and plan-prompt regression tests.
 - `git diff --check`, shell and JavaScript syntax checks.
 - A live PostgreSQL STARTTLS handshake with the pinned Supabase CA, returning `Verify return code: 0 (ok)`.
-- Compose rendering for every overlay and [GitHub Actions run 48507914210](https://github.com/cdchris12/broke/actions/runs/48507914210): two consecutive plain `docker compose up -d` builds, health and header checks, UID 1000, a read-only root filesystem, and the expected upstream revision.
+- Compose rendering and [GitHub Actions run 48507914210](https://github.com/cdchris12/broke/actions/runs/48507914210): two consecutive plain `docker compose up -d` builds, health and header checks, UID 1000, a read-only root filesystem, and the expected upstream revision.
 
 Available live tests, requiring throwaway Supabase users and sandbox credentials:
 
@@ -149,6 +148,6 @@ The sandbox script creates and deletes a throwaway `@broke.test` user. Never run
 
 ## Reporting a vulnerability
 
-Open an issue in the relevant repository with the resolved upstream SHA, deployment-repository commit, Docker/Compose versions, and minimal reproduction. For a deployment-specific issue, include whether Caddy, Ollama, and file secrets are enabled.
+Open an issue in the relevant repository with the resolved upstream SHA, deployment-repository commit, Docker/Compose versions, and minimal reproduction. For a deployment-specific issue, include your reverse-proxy type and whether file secrets are enabled.
 
 Do not publish real access tokens, the service-role key, database password, full bank statements, helper bearer tokens, or sign-in cookies. Redact logs before sharing. Rotate any secret that was accidentally exposed.

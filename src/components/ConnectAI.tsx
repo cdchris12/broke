@@ -9,7 +9,7 @@ import { saveChoice, SetupCard, type Provider } from "@/components/Assistant";
 import { Dropdown } from "@/components/Dropdown";
 import { OPENROUTER_FREE, type ModelChoice } from "@/lib/llm/models";
 
-const PLANS = ["claude", "codex", "gemini"], HERE = ["local", "opencode"];
+const PLANS = ["claude", "codex", "gemini"], HERE = ["local", "openai", "opencode"], COMPATIBLE = ["local", "openai"];
 // Brand marks (Simple Icons; ChatGPT from LobeHub icons), on a white tile so dark marks show in dark mode.
 const LOGO: Record<string, string> = { claude: "claude", codex: "chatgpt", gemini: "gemini", local: "ollama", opencode: "opencode", openrouter: "openrouter" };
 const AiLogo = ({ id }: { id: string }) =>
@@ -57,7 +57,7 @@ export function ConnectAI({ initial, choice: saved, hosted, connected, failed }:
         </span>
         {p.helper && !p.ready ? null : !p.ready ? <button className="btn shrink-0" onClick={() => setSetting(setting === p.id ? null : p.id)}>{p.action ?? "Set up"}</button>
           : choice?.provider === p.id ? <span className="text-sm text-muted flex items-center gap-1.5"><Check size={15} /> In use</span>
-          : <button className="btn" onClick={() => use({ provider: p.id as ModelChoice["provider"], model: null })}>Use this</button>}
+          : <button className="btn" onClick={() => use({ provider: p.id as ModelChoice["provider"], model: COMPATIBLE.includes(p.id) ? p.model : null })}>Use this</button>}
       </div>
       {setting === p.id && !p.ready && <SetupCard p={p} recheck={recheck} auto />}
     </li>
@@ -112,6 +112,13 @@ export function ConnectAI({ initial, choice: saved, hosted, connected, failed }:
           <p className="text-xs text-muted">AI only answers while that command is running. Claude and opencode run with every tool off. ChatGPT and Gemini only work when broke runs on your own computer.</p>
         </section>
       )}
+      {hosted && providers.some((p) => COMPATIBLE.includes(p.id)) && (
+        <section className="card p-6 space-y-2">
+          <h2 className="card-title">OpenAI-compatible provider</h2>
+          <p className="text-sm text-muted">Use your own llmman service or another provider you trust. It receives the same redacted summary as other cloud models. Full detail stays with a local model.</p>
+          <ul className="pt-1">{group(COMPATIBLE)}</ul>
+        </section>
+      )}
       {!hosted && (
         <>
           <section className="card p-6 space-y-2">
@@ -120,8 +127,8 @@ export function ConnectAI({ initial, choice: saved, hosted, connected, failed }:
             <ul className="pt-1">{group(PLANS)}</ul>
           </section>
           <section className="card p-6 space-y-2">
-            <h2 className="card-title">Run AI on this computer</h2>
-            <p className="text-sm text-muted">The most private. A local model never sends anything out, but it&apos;s a few GB to download and can give weaker answers. opencode runs open-source models.</p>
+            <h2 className="card-title">Local or OpenAI-compatible AI</h2>
+            <p className="text-sm text-muted">A local model can keep full detail on this computer. llmman and other custom providers receive a redacted summary. opencode runs open-source models.</p>
             <ul className="pt-1">{group(HERE)}</ul>
           </section>
         </>

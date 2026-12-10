@@ -52,7 +52,7 @@ export function modelOptions(providers: Provider[]) {
     !p.ready
       ? [{ value: encode({ provider: p.id as ModelChoice["provider"], model: null }), label: p.label, hint: p.found ? `${p.found}. Pick it to set it up.` : "Not set up yet. Pick it to set it up." }]
       : [
-          ...(p.id === "local" ? [] : [{ value: encode({ provider: p.id as ModelChoice["provider"], model: null }), label: p.label, hint: `Default${p.model ? ` · ${p.model}` : ""}` }]),
+          ...(p.id === "local" || p.id === "openai" ? [] : [{ value: encode({ provider: p.id as ModelChoice["provider"], model: null }), label: p.label, hint: `Default${p.model ? ` · ${p.model}` : ""}` }]),
           ...(p.models ?? []).map((m) => ({ value: encode({ provider: p.id as ModelChoice["provider"], model: m.id }), label: `${p.label} · ${m.label}`, hint: isSmall(p.id, m.id) ? "Smaller, faster" : undefined })),
         ],
   );
@@ -284,7 +284,7 @@ function Panel(props: {
             <p>AI is off. Nothing goes to a model.</p>
           ) : (
             <>
-              <p>{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your custom provider"} gets full detail` : aiMode === "local" ? "Sees a summary of your money. Full detail is for the local or custom provider." : "Sees a summary of your money"}</p>
+              <p>{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your local model"} gets full detail` : aiMode === "local" ? "Sees a summary of your money. Full detail is for the local model only." : "Sees a summary of your money"}</p>
               <p>Temporary chat: not saved</p>
               {current?.ready && isSmall(provider, choice?.model ?? (provider === "local" ? current.model : null)) && <p className="text-ink">{QUALITY_NOTE}</p>}
             </>
@@ -304,7 +304,7 @@ function Panel(props: {
             <div className="pt-6 space-y-5">
               <div className="space-y-1.5">
                 <p className="text-xl font-semibold tracking-tight">Ask anything about your money</p>
-                <p className="text-muted">{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your custom provider"} reads your accounts, transactions and bills.` : "I see monthly totals and rounded amounts, not your transactions."} Keep using the app while we talk.</p>
+                <p className="text-muted">{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your local model"} reads your accounts, transactions and bills.` : "I see monthly totals and rounded amounts, not your transactions."} Keep using the app while we talk.</p>
               </div>
               <div className="grid gap-2">
                 {SUGGESTIONS.map(({ icon: Icon, q }) => (
@@ -420,6 +420,16 @@ function Panel(props: {
 export function SetupCard({ p, recheck, auto }: { p: Provider; recheck: () => Promise<Provider[]>; auto?: boolean }) {
   // Hosted, and their computer has gone offline: the command to reconnect is on Connect your AI.
   if (p.helper) return <section className="rounded-2xl border border-line p-4 space-y-3"><p className="text-sm">{p.reason}</p><Link href="/connect-ai" className="btn !py-2 text-sm inline-block">Connect your AI</Link></section>;
+  if (p.id === "openai") return (
+    <section className="rounded-2xl border border-line p-4 space-y-3">
+      <p className="font-semibold">Configure {p.label}</p>
+      <p className="text-sm text-muted">{p.reason}. Set <code>OPENAI_COMPATIBLE_BASE_URL</code> and <code>OPENAI_COMPATIBLE_MODEL</code> in <code>.env</code>, then restart broke. An API key is optional.</p>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/setup#s-local" className="btn !py-2 text-sm">Open setup</Link>
+        <button type="button" className="btn !py-2 text-sm" onClick={() => void recheck()}>Check again</button>
+      </div>
+    </section>
+  );
   if (p.id !== "openrouter") return <CliSetup p={p} recheck={recheck} auto={auto} />;
   // OpenRouter has nothing to install: its whole setup is one sign-in, and the Connect your AI page has every other way.
   return (

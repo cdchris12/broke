@@ -6,6 +6,7 @@ assert.equal(choiceOf(undefined), null);
 assert.equal(choiceOf({ ai_model: { provider: "nope" } }), null);
 assert.deepEqual(choiceOf({ ai_model: { provider: "claude", model: "opus" } }), { provider: "claude", model: "opus" });
 assert.deepEqual(choiceOf({ ai_model: { provider: "local", model: "" } }), { provider: "local", model: null });
+assert.deepEqual(choiceOf({ ai_model: { provider: "openai", model: "trusted/model" } }), { provider: "openai", model: "trusted/model" });
 
 const claude = modelsFor("claude");
 assert.equal(validModel(claude, "sonnet"), "sonnet");
@@ -14,6 +15,7 @@ assert.equal(validModel(modelsFor("codex"), "gpt-5"), null, "Codex: default only
 assert.equal(validModel(modelsFor("opencode", ["opencode/big-pickle"]), "opencode/big-pickle"), "opencode/big-pickle");
 assert.equal(validModel(modelsFor("opencode", ["opencode/big-pickle"]), "--auto"), null, "opencode: only listed models");
 assert.deepEqual(modelsFor("local", ["llama3.1"]), [{ id: "llama3.1", label: "llama3.1" }]);
+assert.deepEqual(modelsFor("openai", ["trusted/model"]), [{ id: "trusted/model", label: "trusted/model" }]);
 
 assert.equal(isSmall("claude", "haiku"), true);
 assert.equal(isSmall("claude", "opus"), false);

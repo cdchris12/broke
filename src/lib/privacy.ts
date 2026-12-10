@@ -4,13 +4,13 @@ import { GOALS } from "./advice.ts";
 import type { Facts, Move } from "./plan.ts";
 
 export type AiMode = "off" | "summary" | "local";
-/** What one model call gets: nothing, a summary, or full detail (the local/custom provider in "Full detail" mode). */
+/** What one model call gets: nothing, a summary, or full detail (the local model in "Full detail" mode). */
 export type Level = "off" | "summary" | "full";
 
 export const AI_MODES: { value: AiMode; label: string; what: string }[] = [
   { value: "off", label: "Off", what: "No AI at all. Nothing is sent to a model." },
   { value: "summary", label: "Summary only", what: "Models get monthly totals and rounded amounts. No merchant names, transactions or account details." },
-  { value: "local", label: "Full detail", what: "Your local or custom OpenAI-compatible provider gets full detail. Other models still get a summary only." },
+  { value: "local", label: "Full detail", what: "Your local model gets full detail. Custom OpenAI-compatible providers and other cloud models still get a summary only." },
 ];
 
 // Summary only is the default for everyone, including accounts made before the setting existed.

@@ -217,12 +217,13 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
     id: "ai", kind: "ai",
     title: "Connect your AI (optional)",
     what: "Ask questions about your money with the AI app you already use. No API keys. You can also do this later.",
-    status: ai.some((p) => p.ready && p.id !== "local") ? "done" : "todo",
-    note: ai.filter((p) => p.ready && p.id !== "local").map((p) => p.label).join(", ").replace(/(.+)/, "$1 ready") || undefined,
-    providers: ai.filter((p) => p.id !== "local"),
+    status: ai.some((p) => p.ready && p.id !== "local" && p.id !== "openai") ? "done" : "todo",
+    note: ai.filter((p) => p.ready && p.id !== "local" && p.id !== "openai").map((p) => p.label).join(", ").replace(/(.+)/, "$1 ready") || undefined,
+    providers: ai.filter((p) => p.id !== "local" && p.id !== "openai"),
   };
 
-  const localRow = ai.find((p) => p.id === "local");
+  const compatibleRow = ai.find((p) => p.id === "local" || p.id === "openai");
+  const custom = llmConfig.customOpenAI(env);
   // Supabase's emails only hold a code when their text asks for one ({{ .Token }}). Both emails: a new person gets
   // "Confirm signup" the first time, everyone else "Magic link". Without this the email's link still signs them in.
   const codes: Section = {
@@ -243,18 +244,19 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
     {
       id: "local", kind: "more",
       title: "Local or OpenAI-compatible model",
-      what: "Use Ollama, LM Studio, llmman or a provider you trust. Summary only is the default. Full detail goes only to this provider when you choose it.",
-      status: localRow?.ready ? "done" : "optional",
-      note: localRow?.ready ? "Ready." : local.reachable ? "Ollama is running but has no models yet." : undefined,
-      steps: localRow?.ready
+      what: "Use Ollama, LM Studio, llmman or a provider you trust. Summary only is the default. Full detail is only for a local model.",
+      status: compatibleRow?.ready ? "done" : "optional",
+      note: compatibleRow?.ready ? "Ready." : local.reachable ? custom ? "The provider is reachable, but no model is configured or listed." : "Ollama is running but has no models yet." : undefined,
+      steps: compatibleRow?.ready || custom
         ? undefined
         : local.reachable
           ? [["Download a model (a few GB) with the command below, then press Check again."]]
           : [["Install ", { href: "https://ollama.com/download", label: "Ollama" }, " and open it."], ["Download a model with the command below, then press Check again."]],
-      command: localRow?.ready ? undefined : "ollama pull llama3.1",
+      command: compatibleRow?.ready || custom ? undefined : "ollama pull llama3.1",
       fields: fields(env, ["OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_MODEL", "OPENAI_COMPATIBLE_NAME", "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL"], {
-        OPENAI_COMPATIBLE_BASE_URL: { placeholder: "http://host.docker.internal:8080/v1" },
-        OPENAI_COMPATIBLE_MODEL: { placeholder: "your-model-id" },
+        OPENAI_COMPATIBLE_BASE_URL: { placeholder: "http://host.docker.internal:8080/v1", help: "The API root, normally ending in /v1. These settings take precedence over the local settings below." },
+        OPENAI_COMPATIBLE_API_KEY: { help: "Optional. Leave empty for a server that does not need authentication." },
+        OPENAI_COMPATIBLE_MODEL: { placeholder: "your-model-id", help: "Recommended. Required when the provider does not implement /models." },
         LOCAL_LLM_BASE_URL: { placeholder: "http://localhost:11434/v1" },
         LOCAL_LLM_MODEL: { placeholder: "llama3.1" },
       }),

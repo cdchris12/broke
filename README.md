@@ -4,7 +4,7 @@
 
 See where your money goes, get a plan for it, and ask your own AI about it. Your financial rows stay in your own [Supabase](https://supabase.com) project. This repository adds a security-reviewed Docker deployment for [nextwork-projects/broke](https://github.com/nextwork-projects/broke).
 
-The app uses Next.js 15, Supabase Auth and Postgres, Plaid and other optional bank feeds. AI can use OpenRouter, an AI app on your computer, or a local Ollama model.
+The app uses Next.js 15, Supabase Auth and Postgres, Plaid and other optional bank feeds. AI can use OpenRouter, an AI app on your computer, a local Ollama model, or an OpenAI-compatible provider such as llmman.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ chmod 600 .env
 
 Edit `.env`. The four Supabase values are required. Do not commit `.env`.
 
-For a local-only installation, keep `BROKE_BIND_ADDRESS=127.0.0.1`. For the optional Caddy HTTPS setup, set `BROKE_DOMAIN=money.example.com` and point that DNS name at your server.
+For a local-only installation, keep `BROKE_BIND_ADDRESS=127.0.0.1`. For HTTPS, use your existing reverse proxy and point its public DNS name at your server.
 
 ### 3. Start broke
 
@@ -74,19 +74,11 @@ Read [Updates and rollback](docs/self-hosting.md#updates-and-rollback) for audit
 
 ## Put it behind HTTPS
 
-Caddy is included as an optional overlay. It obtains and renews certificates, preserves the public origin for sign-in callbacks, and streams AI responses.
+Use your existing Traefik instance or another reverse proxy. If the proxy runs in Docker, attach it and the app to a shared network and route to `app:3000`.
 
-1. Point DNS at the Docker host and allow inbound TCP ports 80 and 443. UDP 443 enables HTTP/3.
-2. Set `BROKE_DOMAIN` in `.env`.
-3. Start both services:
+The proxy must pass the public `Host`, `X-Forwarded-Host`, and `X-Forwarded-Proto`, allow request bodies of at least 64 MB and five-minute streaming requests, and disable response buffering for AI routes. Restrict the virtual host to your domain and keep the app port private.
 
-```bash
-docker compose -f compose.yaml -f compose.caddy.yaml up -d
-```
-
-The app still publishes on `127.0.0.1:3000` by default. Only Caddy needs public ports. Set Supabase's Site URL and redirect URL to the HTTPS address before signing in.
-
-Another reverse proxy works too. It must pass the public `Host`, `X-Forwarded-Host`, and `X-Forwarded-Proto`, allow five-minute streaming requests, and disable response buffering for AI routes.
+Set Supabase's Site URL and `/auth/callback` redirect URL to the public HTTPS address before signing in. See the [reverse-proxy guidance](docs/self-hosting.md#https-and-reverse-proxies).
 
 ## Secrets and configuration
 
@@ -118,16 +110,21 @@ Every sensitive setting also has a `<NAME>_FILE` runtime equivalent. A file valu
 
 See the [full configuration reference](docs/self-hosting.md#configuration-reference).
 
-## Optional local AI with Ollama
+## Optional OpenAI-compatible AI
 
-OpenRouter and the **Connect my computer** helper work without extra containers. To keep full-detail prompts inside the Docker network:
+Use llmman, LM Studio, or a hosted provider you trust by setting its API root and model in `.env`:
 
-```bash
-docker compose -f compose.yaml -f compose.ollama.yaml up -d
-docker compose -f compose.yaml -f compose.ollama.yaml exec ollama ollama pull llama3.1
+```dotenv
+OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:8080/v1
+OPENAI_COMPATIBLE_MODEL=your-model-id
+OPENAI_COMPATIBLE_NAME=llmman
+# Optional, or use OPENAI_COMPATIBLE_API_KEY_FILE at runtime:
+OPENAI_COMPATIBLE_API_KEY=
 ```
 
-Select the local model under **Connect your AI**. Models persist in the `ollama_data` volume. Local models can be slower and less accurate. The model download still contacts the model registry.
+The address is resolved from the app container. For llmman running as another Compose service, use its service name, such as `http://llmman:8080/v1`, and put both services on the same network. For a hosted provider, use its HTTPS API root. An explicit model also works when the provider does not implement `/models`.
+
+Restart with `docker compose up -d`, then select the provider under **Connect your AI** or in the chat model picker. Custom providers receive redacted summaries only. Full detail remains limited to the local-model provider.
 
 ## Security review
 
@@ -148,7 +145,7 @@ docker compose logs --tail=100 app
 # Update and restart
 docker compose up -d
 
-# Stop, preserving Supabase and named volumes
+# Stop, preserving Supabase
 docker compose down
 ```
 
@@ -180,7 +177,7 @@ node src/lib/llm/config.test.ts
 
 ## Privacy and banks
 
-Cloud AI receives a summary with rounded amounts and tokenized names. Full detail goes only to a local model. AI can be disabled in Settings.
+Cloud AI and custom OpenAI-compatible providers receive a summary with rounded amounts and tokenized names. Full detail goes only to a local model. AI can be disabled in Settings.
 
 Plaid supports the US and Canada. Optional feeds also support Akahu in New Zealand, Enable Banking in the UK and Europe, Basiq in Australia, and Belvo in Brazil. CSV, OFX, QIF, and PDF statement imports are available elsewhere. Verify each provider's sandbox and production terms before connecting real accounts.
 

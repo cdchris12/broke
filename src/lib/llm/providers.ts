@@ -25,12 +25,12 @@ export async function providersFor(userId: string, fresh = false): Promise<Provi
   const [key, here, local] = await Promise.all([
     keyOf(userId).catch(() => null),
     hosted ? helperProviders(userId).catch(() => []) : aiProviders(fresh),
-    hosted && (process.env.LOCAL_LLM_BASE_URL || customOpenAI()) ? aiProviders(fresh).then((all) => all.filter((p) => p.id === "local")) : [],
+    hosted && (process.env.LOCAL_LLM_BASE_URL || customOpenAI()) ? aiProviders(fresh).then((all) => all.filter((p) => p.id === "local" || p.id === "openai")) : [],
   ]);
   return [openRouterInfo(!!key), ...here, ...local];
 }
 
-/** The client and model for a provider that speaks the OpenAI API: OpenRouter (their key) or the local model. */
+/** The client and model for a provider that speaks the OpenAI API: OpenRouter (their key), local or custom. */
 export async function compatRun(provider: { id: string; use?: string; model: string | null }, userId: string) {
   if (provider.id !== "openrouter") return { client: localClient(), model: provider.model! };
   const key = await keyOf(userId);

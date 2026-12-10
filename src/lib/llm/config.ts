@@ -1,4 +1,4 @@
-// AI providers are CLIs signed in with the user's own plan (no API keys, no API billing), plus local models.
+// AI providers are CLIs signed in with the user's own plan, plus local and explicitly configured compatible models.
 // Node builtins only, so `node src/lib/llm/config.test.ts` runs it without Next.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -31,6 +31,7 @@ export function configured(env: Env, s: CliState): ProviderInfo[] {
   const model = localModel(env) || s.local.models[0] || null;
   const label = localLabel(env);
   const custom = customOpenAI(env);
+  const compatibleId: ProviderId = custom ? "openai" : "local";
   const list: Omit<ProviderInfo, "models">[] = [
     {
       id: "claude", label: "Claude", model: s.claude.plan ? `Claude Code · ${s.claude.plan} plan` : "Claude Code",
@@ -60,21 +61,27 @@ export function configured(env: Env, s: CliState): ProviderInfo[] {
         : !s.opencode.models.length ? [{ text: "Add a model provider, then come back", command: "opencode auth login" }] : undefined,
     },
     {
-      id: "local", label, model, ready: s.local.reachable && !!model,
+      id: compatibleId, label, model, ready: s.local.reachable && !!model,
       reason: !s.local.reachable ? `${label} isn't reachable` : !model ? "No model is configured or listed" : undefined,
       howTo: custom ? undefined : !s.local.reachable
         ? [{ text: "Install Ollama", href: "https://ollama.com/download" }, { text: "Download a model", command: "ollama pull llama3.1" }]
         : !model ? [{ text: "Download a model (a few GB), then reload", command: "ollama pull llama3.1" }] : undefined,
     },
   ];
+  const compatibleStatus = !s.local.reachable ? { found: `${label} isn't reachable`, action: "Set up" } : !model ? { found: `${label} is reachable, but has no configured model`, action: "Set up" } : { found: `${label} is running ${model}` };
   const status: Partial<Record<ProviderId, { found: string; action?: string }>> = {
     claude: !s.claude.installed ? { found: "Not on this computer", action: "Install" } : !s.claude.loggedIn ? { found: "Installed, not signed in", action: "Sign in" } : { found: s.claude.plan ? `Installed, signed in with your ${s.claude.plan} plan` : "Installed and signed in" },
     codex: !s.codex.installed ? { found: "Not on this computer", action: "Install" } : !s.codex.loggedIn ? { found: "Installed, not signed in", action: "Sign in" } : { found: "Installed and signed in" },
     gemini: s.gemini.installed ? { found: "Installed" } : { found: "Not on this computer", action: "Install" },
     opencode: !s.opencode.installed ? { found: "Not on this computer", action: "Install" } : !s.opencode.models.length ? { found: "Installed, no models yet", action: "Add a model" } : { found: `Installed, ${s.opencode.models.length} models` },
-    local: !s.local.reachable ? { found: `${label} isn't reachable`, action: "Set up" } : !model ? { found: `${label} is reachable, but has no configured model`, action: "Set up" } : { found: `${label} is running ${model}` },
+    local: compatibleStatus,
+    openai: compatibleStatus,
   };
-  return list.map((p) => ({ ...p, ...status[p.id], models: modelsFor(p.id, p.id === "opencode" ? s.opencode.models : s.local.models) }));
+  return list.map((p) => ({
+    ...p,
+    ...status[p.id],
+    models: modelsFor(p.id, p.id === "opencode" ? s.opencode.models : p.id === "local" || p.id === "openai" ? [...new Set([...(model ? [model] : []), ...s.local.models])] : []),
+  }));
 }
 
 // The dev server's PATH may not include where these CLIs install, so check the usual spots too.
@@ -124,8 +131,9 @@ export async function probeLocal(env: Env = process.env) {
       const body = (await res.json().catch(() => ({}))) as { data?: { id?: unknown }[] };
       models = (body.data ?? []).map((m) => m.id).filter((id): id is string => typeof id === "string").slice(0, 100);
     }
-    // Some OpenAI-compatible servers implement chat but not /models. An explicit model is enough to try them.
-    return { reachable: res.ok || !!localModel(env), models };
+    // Some OpenAI-compatible servers implement chat but not /models. An explicit model is enough to try those,
+    // but authentication and permission failures must not make an unverified provider look ready.
+    return { reachable: res.ok || ((res.status === 404 || res.status === 405) && !!localModel(env)), models };
   } catch {
     return { reachable: false, models: [] as string[] };
   }

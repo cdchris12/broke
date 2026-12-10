@@ -9,7 +9,7 @@ Browser
   |
   | HTTPS recommended
   v
-Caddy or your reverse proxy
+Traefik or your reverse proxy
   |
   v
 broke app container, Next.js on port 3000
@@ -17,7 +17,7 @@ broke app container, Next.js on port 3000
   |--------------------> Supabase Postgres session pooler, migrations only
   |--------------------> Bank providers, when configured
   |--------------------> OpenRouter, exchange rates and GitHub, when needed
-  |--------------------> Optional Ollama container
+  |--------------------> Configured OpenAI-compatible providers
 ```
 
 Supabase stores users, sessions, financial rows, bank access tokens, OpenRouter keys, and helper jobs. The app container is replaceable. It has no mandatory named volume. Its Next image cache and temporary AI directory are tmpfs mounts and disappear on recreation.
@@ -42,7 +42,7 @@ The host does not need Node.js, npm, or Git. The build uses the tools in the ima
 4. Configure Supabase Auth's Site URL and `/auth/callback` redirect URL.
 5. Run `docker compose up -d` and inspect `docker compose logs app`.
 6. Sign in, then disable new sign-ups in Supabase.
-7. For an internet-facing service, add Caddy or another HTTPS proxy.
+7. For an internet-facing service, configure Traefik or another HTTPS proxy.
 
 The default `SUPABASE_DB_CA_FILE=/app/supabase-ca.crt` trusts Supabase's public Root 2021 CA. It expires on 26 April 2031. Its SHA-256 fingerprint is:
 
@@ -65,7 +65,7 @@ Keep the pooler hostname in `SUPABASE_DB_URL`. Node verifies that hostname again
 - **Fresh advisory data:** `no_cache: true` reruns npm audit even when the upstream commit is unchanged. npm and Next retain BuildKit cache mounts.
 - **Database:** the entrypoint runs pending migrations before the HTTP server.
 
-`pull_policy: build` is what makes Compose rebuild without an explicit `--build`. BuildKit cache mounts make an unchanged update faster than the first build. Caddy and Ollama overlays use `pull_policy: always` for their images.
+`pull_policy: build` is what makes Compose rebuild without an explicit `--build`. BuildKit cache mounts make an unchanged update faster than the first build.
 
 Builds require network access even when the commit has not changed, because Compose checks base images and BuildKit resolves the Git ref. An unreachable registry or repository fails the build. It does not erase the existing container.
 
@@ -154,8 +154,6 @@ The two `NEXT_PUBLIC_` values are compiled into the browser bundle. Changing the
 | `BROKE_UPSTREAM_REPOSITORY` | `https://github.com/nextwork-projects/broke.git` | Git source fetched by BuildKit. |
 | `BROKE_UPSTREAM_REF` | `main` | Branch, tag, or commit SHA. Use a full SHA for reproducibility. |
 | `BROKE_NODE_IMAGE` | `node:24-bookworm-slim` | Base image for build and runtime. Pin a digest for reproducibility. |
-| `CADDY_IMAGE` | `caddy:2-alpine` | Optional proxy image. Pin a tag or digest in `.env`. |
-| `OLLAMA_IMAGE` | `ollama/ollama:latest` | Optional local model image. Pin a tag or digest in `.env`. |
 | `BROKE_AUDIT_LEVEL` | `high` | Minimum npm production advisory severity that fails the build. |
 | `BROKE_NO_CACHE` | `true` | Re-run audit/update/build layers every time. npm and Next retain BuildKit cache mounts. |
 | `BROKE_MIGRATE_ON_START` | `1` | Run migrations before Next.js. Keep enabled for normal deployments. |
@@ -168,12 +166,8 @@ Changing the upstream repository to a fork is allowed. Review that fork as caref
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BROKE_BIND_ADDRESS` | `127.0.0.1` | Host interface for app publication. |
-| `BROKE_PROXY_BIND_ADDRESS` | `0.0.0.0` | Host interface for Caddy's public ports. Independent of the app's loopback binding. |
 | `BROKE_PORT` | `3000` | Host port mapped to container port 3000. |
 | `BROKE_MEMORY_LIMIT` | `1g` | Docker memory limit for the app. Increase only if logs show memory pressure. |
-| `BROKE_DOMAIN` | None | Public domain required by the Caddy overlay. |
-| `BROKE_HTTP_PORT` | `80` | Caddy host HTTP port. |
-| `BROKE_HTTPS_PORT` | `443` | Caddy host HTTPS and HTTP/3 port. |
 
 The app also has a 256-process limit, a 30-second stop grace period, no capabilities, and a read-only root filesystem. AI responses can continue for up to five minutes, but stopping a container interrupts them.
 
@@ -214,13 +208,28 @@ Replace `<provider>` with `enablebanking`, `basiq`, or `belvo`. Plaid Link uses 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `OPENAI_COMPATIBLE_BASE_URL` | Empty | OpenAI-compatible API root for llmman, LM Studio or a hosted provider. Include `/v1` when the provider uses it. |
+| `OPENAI_COMPATIBLE_API_KEY` | Empty | Optional bearer key. Use `OPENAI_COMPATIBLE_API_KEY_FILE` for a file-based secret. |
+| `OPENAI_COMPATIBLE_MODEL` | Empty | Model ID. Empty selects the first model reported by `/models`. Set it explicitly if the server has no model-list endpoint. |
+| `OPENAI_COMPATIBLE_NAME` | `OpenAI compatible` | Optional display name in the model picker. |
 | `LOCAL_LLM_BASE_URL` | Empty, app fallback is localhost | OpenAI-compatible local model endpoint. Set explicitly in hosted mode. |
-| `LOCAL_LLM_MODEL` | Empty | Model ID. Empty selects the first model reported by the server. |
+| `LOCAL_LLM_MODEL` | Empty | Local model ID. Empty selects the first model reported by the server. |
 | `OPENROUTER_BASE` | Empty | Advanced OpenRouter-compatible test endpoint. Production normally leaves it empty. |
 
-`localhost` means the app container, not the Docker host. For Ollama on the host, use `http://host.docker.internal:11434/v1` and configure Ollama to accept connections from Docker. The Compose host-gateway mapping works on Linux and Docker Desktop. Do not expose an unauthenticated model server to the public internet.
+For llmman or another custom provider:
 
-A provider called “local” receives full financial detail. If you point it at a remote URL, that server receives full detail too. Use HTTPS off-host. The optional Ollama container keeps model traffic on the Compose network.
+```dotenv
+OPENAI_COMPATIBLE_BASE_URL=http://host.docker.internal:8080/v1
+OPENAI_COMPATIBLE_MODEL=your-model-id
+OPENAI_COMPATIBLE_NAME=llmman
+OPENAI_COMPATIBLE_API_KEY=
+```
+
+The standard aliases `OPENAI_BASE_URL`, `OPENAI_MODEL`, and `OPENAI_API_KEY` also work. The canonical `OPENAI_COMPATIBLE_*` values take precedence. Custom providers receive redacted summaries only, even in Full detail mode.
+
+`localhost` means the app container, not the Docker host. For a model on the host, use an address such as `http://host.docker.internal:11434/v1` and configure the model server to accept connections from Docker. The Compose host-gateway mapping works on Linux and Docker Desktop. Do not expose an unauthenticated model server to the public internet.
+
+Only the `LOCAL_LLM_*` provider can receive full financial detail. If you point it at a remote URL, that server receives full detail too. Use HTTPS off-host. Use the custom `OPENAI_COMPATIBLE_*` provider instead when the endpoint must stay summary-only.
 
 ### Development and setup settings
 
@@ -245,6 +254,8 @@ PLAID_SECRET_FILE
 AKAHU_APP_TOKEN_FILE
 AKAHU_USER_TOKEN_FILE
 ENABLE_BANKING_PRIVATE_KEY_FILE
+OPENAI_COMPATIBLE_API_KEY_FILE
+OPENAI_API_KEY_FILE
 BASIQ_API_KEY_FILE
 BELVO_SECRET_ID_FILE
 BELVO_SECRET_PASSWORD_FILE
@@ -258,7 +269,6 @@ Each file must be readable by UID 1000 in the container. Contents replace the co
 docker compose \
   -f compose.yaml \
   -f compose.secrets.yaml \
-  -f compose.caddy.yaml \
   up -d
 ```
 
@@ -268,20 +278,7 @@ Remember that public build values still need their normal Compose build args. A 
 
 ## HTTPS and reverse proxies
 
-### Included Caddy proxy
-
-Use `compose.caddy.yaml`. Caddy:
-
-- Matches the configured domain as the virtual host.
-- Passes the original Host and forwarded scheme.
-- Allows request bodies up to 64 MB for image-enabled AI chats.
-- Streams responses immediately with no flush buffering.
-- Stores certificates in `caddy_data` and runtime configuration in `caddy_config`.
-- Uses `pull_policy: always` for proxy security updates.
-
-Keep port 3000 on loopback unless you intentionally allow direct HTTP access. Restrict public firewall access to Caddy. Supabase's Site URL and the browser origin must be the same HTTPS address.
-
-### Another proxy
+Use your existing Traefik instance or another reverse proxy. If Traefik runs in Docker, attach it and the app to a shared Docker network and route to `app:3000`. This repository does not include proxy configuration.
 
 Use these requirements:
 
@@ -293,18 +290,11 @@ Use these requirements:
 - Disable response buffering for `/api/assistant`, `/api/plan`, and `/api/checkins`.
 - Add sensible request-rate limits, especially for login, `/api/ai/helper/pair`, and AI routes.
 
+Keep port 3000 on loopback unless you intentionally allow direct HTTP access. Supabase's Site URL and the browser origin must be the same HTTPS address.
+
 Session cookies are `Secure` in production. HTTPS is required for normal non-localhost use. Browsers treat localhost as a secure context, but a plain HTTP LAN address can vary by browser.
 
-## Ollama and external AI helpers
-
-The Ollama overlay adds a private service and persistent model volume. It does not publish Ollama on a host port. Pull a model after the service becomes healthy:
-
-```bash
-docker compose -f compose.yaml -f compose.ollama.yaml up -d
-docker compose -f compose.yaml -f compose.ollama.yaml exec ollama ollama pull llama3.1
-```
-
-Model memory is in addition to the app's 1 GB limit. Small machines may need a smaller model and a larger swap file. GPU support depends on your Docker runtime and is not required.
+## External AI helpers
 
 The external helper supports Claude Code and opencode on your own computer. It polls outward, so no inbound firewall port is needed on that computer. Read `public/broke-connect.cjs` before running it. Pair codes last ten minutes. Its bearer token stays in your home directory with owner-only permissions. Claude and opencode run with restricted tools, and temporary opencode sessions are deleted after each answer.
 
@@ -316,13 +306,11 @@ Back up:
 
 - Supabase Postgres with Supabase's backup or point-in-time recovery features.
 - `.env` and the `secrets` directory in an encrypted backup.
-- `caddy_data` only if you want to avoid certificate reissuance. It can be recreated.
-- `ollama_data` only to avoid downloading models again. It contains no financial rows.
 - `src/data/card-referrals.json` if you customized referral links.
 
 Statement PDFs are parsed in the browser. They are not a required container volume. AI agent tokens and Next caches are disposable.
 
-`docker compose down` preserves named volumes and Supabase. `docker compose down -v` deletes named volumes for the overlays in that command. It still does not delete Supabase. Remove Supabase users and data separately when retiring the project.
+`docker compose down` does not delete Supabase. Remove Supabase users and data separately when retiring the project. Back up and remove your reverse-proxy configuration separately.
 
 ## Health, logs, and monitoring
 
@@ -362,7 +350,7 @@ The `Origin` host and scheme must match the public Host and forwarded scheme. Sa
 
 ### Local AI is not listed
 
-In hosted mode, set `LOCAL_LLM_BASE_URL` explicitly. Confirm the app can resolve and reach that address and that `/models` returns a model list. The Ollama overlay sets the address and startup dependency for you.
+In hosted mode, set `LOCAL_LLM_BASE_URL` or `OPENAI_COMPATIBLE_BASE_URL` explicitly. Confirm the app can resolve and reach that address. If the provider does not implement `/models`, set its model explicitly with `LOCAL_LLM_MODEL` or `OPENAI_COMPATIBLE_MODEL`.
 
 ### A build fails after an upstream change
 
@@ -375,8 +363,9 @@ This is expected in production. Edit `.env` or secret files and rerun `docker co
 ## Removal
 
 ```bash
-# Include every overlay you used so all services stop.
-docker compose -f compose.yaml -f compose.caddy.yaml -f compose.ollama.yaml down
+docker compose down
+# Include compose.secrets.yaml too if you use it:
+docker compose -f compose.yaml -f compose.secrets.yaml down
 ```
 
-Add `-v` only if you also want to delete Caddy and Ollama named volumes. Keep `.env` and secret files if you may redeploy. Delete Supabase data and revoke bank/OpenRouter access separately for a complete retirement.
+Keep `.env` and secret files if you may redeploy. Delete Supabase data and revoke bank/OpenRouter access separately for a complete retirement. Remove the app's route from your reverse proxy separately.

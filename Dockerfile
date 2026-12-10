@@ -33,6 +33,7 @@ COPY src/middleware.ts ./src/middleware.ts
 COPY src/app/api/health ./src/app/api/health
 COPY src/lib/llm/providers.ts ./src/lib/llm/providers.ts
 COPY src/lib/llm/config.ts ./src/lib/llm/config.ts
+COPY src/lib/llm/models.ts ./src/lib/llm/models.ts
 COPY src/lib/llm/openai-compat.ts ./src/lib/llm/openai-compat.ts
 COPY src/lib/llm/gate.ts ./src/lib/llm/gate.ts
 COPY src/lib/privacy.ts ./src/lib/privacy.ts
@@ -42,6 +43,7 @@ COPY src/lib/plan-prompt.ts ./src/lib/plan-prompt.ts
 COPY src/lib/migrate.ts ./src/lib/migrate.ts
 COPY src/lib/setup.ts ./src/lib/setup.ts
 COPY src/app/api/assistant/route.ts ./src/app/api/assistant/route.ts
+COPY src/app/api/models/route.ts ./src/app/api/models/route.ts
 COPY src/app/api/plan/route.ts ./src/app/api/plan/route.ts
 COPY src/app/api/setup/env/route.ts ./src/app/api/setup/env/route.ts
 COPY src/utils/supabase/client.ts ./src/utils/supabase/client.ts
@@ -49,6 +51,8 @@ COPY src/utils/supabase/server.ts ./src/utils/supabase/server.ts
 COPY src/utils/supabase/middleware.ts ./src/utils/supabase/middleware.ts
 COPY src/components/Nav.tsx ./src/components/Nav.tsx
 COPY src/components/Assistant.tsx ./src/components/Assistant.tsx
+COPY src/components/ConnectAI.tsx ./src/components/ConnectAI.tsx
+COPY src/app/(app)/settings/Settings.tsx ./src/app/(app)/settings/Settings.tsx
 COPY src/components/SignOut.tsx ./src/components/SignOut.tsx
 COPY public/broke-connect.cjs ./public/broke-connect.cjs
 

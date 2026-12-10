@@ -271,7 +271,7 @@ function ModelCard() {
   );
 }
 
-// "AI and your data": Off, Summary only (default) or On this Mac only. Saved to the user's metadata as ai_mode.
+// "AI and your data": Off, Summary only (default) or Full detail for a local model. Saved as ai_mode.
 function AiDataCard({ initial }: { initial: AiMode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initial);
@@ -323,7 +323,7 @@ function AiDataCard({ initial }: { initial: AiMode }) {
         })}
       </div>
       {localReady === false && (
-        <p className="text-sm text-muted">On this Mac only needs a local model, and none is set up. <a href="#advanced" className="underline underline-offset-2 text-ink">Set up a local model</a></p>
+        <p className="text-sm text-muted">Full detail needs a local model, and none is set up. Custom OpenAI-compatible providers stay summary-only. <a href="#advanced" className="underline underline-offset-2 text-ink">Set up a local model</a></p>
       )}
       <p className="text-sm text-muted">In a summary, amounts are rounded: to the nearest 5 under 100, the nearest 10 up to 1,000, and the nearest 100 above that. Dates show the month only.</p>
       <div className="flex flex-wrap items-center gap-3">

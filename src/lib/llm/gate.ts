@@ -8,7 +8,7 @@ import { bankEvent, levelFor, mask, modeOf, newNames, ph, planSummary, unmask, u
 
 // The one gate every AI path goes through: chat, the MCP tools route, check-ins and the money plan.
 // The mode lives in user_metadata.ai_mode. Off: no model call at all. Summary only: the default, and all a cloud
-// model ever gets. Full detail: only for the local or custom OpenAI-compatible provider.
+// model ever gets. Full detail: only for the local model. Custom OpenAI-compatible providers are cloud models here.
 
 type Who = Pick<User, "user_metadata"> | null | undefined;
 export const aiMode = (user: Who): AiMode => modeOf(user?.user_metadata);
@@ -21,7 +21,7 @@ export const levelOf = (user: Who, provider: string): Level => levelFor(aiMode(u
 export type Picked = ProviderInfo & { use?: string };
 const withModel = (p: ProviderInfo, model: string | null | undefined): Picked => {
   const use = validModel(p.models, model) ?? undefined;
-  return p.id === "local" && use ? { ...p, model: use, use } : { ...p, use };
+  return (p.id === "local" || p.id === "openai") && use ? { ...p, model: use, use } : { ...p, use };
 };
 
 /** The user's saved model (user_metadata.ai_model). Chat, check-ins and the plan all use it. */
@@ -35,7 +35,7 @@ export function pickProvider(providers: ProviderInfo[], user: Who): Picked | nul
   const mode = aiMode(user);
   if (mode === "off") return null;
   const choice = savedChoice(user);
-  const saved = choice && providers.find((p) => p.id === choice.provider && p.ready);
+  const saved = choice && (providers.find((p) => p.id === choice.provider && p.ready) ?? (choice.provider === "local" ? providers.find((p) => p.id === "openai" && p.ready) : undefined));
   if (saved) return withModel(saved, choice.model);
   const p = (mode === "local" ? providers.find((x) => x.id === "local" && x.ready) : undefined) ?? providers.find((x) => x.ready);
   return p ? withModel(p, null) : null;
@@ -45,7 +45,7 @@ export function pickProvider(providers: ProviderInfo[], user: Who): Picked | nul
 export function chatProvider(providers: ProviderInfo[], user: Who, asked: { provider?: string; model?: string | null }): Picked | null {
   const choice = savedChoice(user);
   const id = asked.provider ?? choice?.provider ?? providers.find((x) => x.ready)?.id ?? "openrouter";
-  const p = providers.find((x) => x.id === id);
+  const p = providers.find((x) => x.id === id) ?? (id === "local" ? providers.find((x) => x.id === "openai") : undefined);
   if (!p) return null;
   return withModel(p, asked.provider ? asked.model : choice?.provider === id ? choice.model : null);
 }

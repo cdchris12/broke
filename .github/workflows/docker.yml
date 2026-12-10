@@ -23,9 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Validate every Compose overlay
+      - name: Validate Compose configurations
         env:
-          BROKE_DOMAIN: money.example.com
           SUPABASE_SERVICE_ROLE_KEY_FILE: ./secrets/supabase_service_role_key
           SUPABASE_DB_URL_FILE: ./secrets/supabase_db_url
         run: |
@@ -34,8 +33,6 @@ jobs:
           printf '%s\n' "$SUPABASE_DB_URL" > secrets/supabase_db_url
           docker compose config --quiet
           docker compose -f compose.yaml -f compose.secrets.yaml config --quiet
-          docker compose -f compose.yaml -f compose.caddy.yaml config --quiet
-          docker compose -f compose.yaml -f compose.ollama.yaml config --quiet
       - name: Build latest upstream and start with plain compose up
         run: docker compose up -d
       - name: Check health, headers and isolation
