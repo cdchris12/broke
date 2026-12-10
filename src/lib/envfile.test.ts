@@ -24,6 +24,11 @@ const bad = validate({
 });
 assert.deepEqual(Object.keys(bad.errors).sort(), ["EVIL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "PLAID_CLIENT_ID", "PLAID_ENV", "SUPABASE_DB_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
 assert.deepEqual(bad.clean, {});
+const compatible = validate({ OPENAI_COMPATIBLE_BASE_URL: "http://llmman:8080/v1", OPENAI_COMPATIBLE_API_KEY: "sk-test", OPENAI_COMPATIBLE_MODEL: "trusted/model", OPENAI_COMPATIBLE_NAME: "llmman" });
+assert.deepEqual(compatible.errors, {});
+assert.ok(validate({ OPENAI_COMPATIBLE_BASE_URL: "ftp://llmman" }).errors.OPENAI_COMPATIBLE_BASE_URL);
+assert.ok(validate({ OPENAI_COMPATIBLE_API_KEY: "has spaces" }).errors.OPENAI_COMPATIBLE_API_KEY);
+assert.ok(validate({ OPENAI_COMPATIBLE_MODEL: "bad model" }).errors.OPENAI_COMPATIBLE_MODEL);
 
 // write: .env.local wins over .env, file is 600, describe never reveals secrets
 const dir = mkdtempSync(join(tmpdir(), "broke-env-"));

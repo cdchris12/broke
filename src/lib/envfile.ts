@@ -49,6 +49,10 @@ export const ENV_KEYS: Record<string, Spec> = {
   DEV_LOGIN_EMAIL: { label: "Skip-login email", secret: false, check: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That isn't an email address") },
   LOCAL_LLM_BASE_URL: { label: "Local model address", secret: false, check: (v) => url(v) },
   LOCAL_LLM_MODEL: { label: "Local model name", secret: false, check: (v) => (/^[\w.:/-]{1,100}$/.test(v) ? null : "Letters, numbers and . : / - only") },
+  OPENAI_COMPATIBLE_BASE_URL: { label: "OpenAI-compatible API address", secret: false, check: (v) => url(v) },
+  OPENAI_COMPATIBLE_API_KEY: { label: "API key (optional)", secret: true, check: (v) => (v.length > 0 && !/\s/.test(v) ? null : "No spaces, from your model provider") },
+  OPENAI_COMPATIBLE_MODEL: { label: "Model ID", secret: false, check: (v) => (/^[\w.:/-]{1,150}$/.test(v) ? null : "Letters, numbers and . : / - only") },
+  OPENAI_COMPATIBLE_NAME: { label: "Display name (optional)", secret: false, check: (v) => (v.length <= 60 ? null : "60 characters or fewer") },
 };
 
 export function parseEnv(text: string): Record<string, string> {

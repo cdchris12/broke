@@ -25,10 +25,23 @@ function explain(e: unknown) {
   if (/password authentication failed/i.test(msg)) return "The database password in SUPABASE_DB_URL is wrong.";
   if (/invalid_token|unauthorized|\b401\b/i.test(msg)) return "The Supabase sign-in expired. Press Connect Supabase again.";
   if (/ENOTFOUND|getaddrinfo|ECONNREFUSED|timeout/i.test(msg)) return "Couldn't reach the database. Check SUPABASE_DB_URL is the Session pooler address.";
+  if (/certificate|CERT_|TLS|SSL/i.test(msg)) return "Database TLS verification failed. Check SUPABASE_DB_CA_FILE and the pooler hostname.";
   return "The database rejected an update. Details are in the terminal running broke.";
 }
 
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/** pg needs an explicit CA for Supabase's private root. Node verifies the hostname whenever rejectUnauthorized is on. */
+export async function databaseSsl(url: string, env: NodeJS.ProcessEnv = process.env) {
+  const params = new URL(url).searchParams;
+  const mode = params.get("sslmode");
+  if (mode === "disable") return false as const;
+  const file = env.SUPABASE_DB_CA_FILE || params.get("sslrootcert");
+  const inline = env.SUPABASE_DB_CA_CERT?.replace(/\\n/g, "\n");
+  const ca = inline || (file ? await readFile(file, "utf8") : undefined);
+  return { ...(ca ? { ca } : {}), rejectUnauthorized: !["allow", "prefer", "require"].includes(mode ?? "") };
+}
+
 type Exec = (sql: string) => Promise<Record<string, unknown>[]>;
 
 // The migration logic, written against "run this SQL, give me rows" so the direct connection and the
@@ -84,8 +97,8 @@ export async function migrate({ apply = true }: { apply?: boolean } = {}): Promi
     }
   }
 
-  // ponytail: Supabase's pooler cert isn't in Node's default CA list, so TLS is on but unverified; pin Supabase's CA to verify it.
-  const client = new pg.Client({ connectionString: url, ssl: /sslmode=/.test(url) ? undefined : { rejectUnauthorized: false }, connectionTimeoutMillis: 5000 });
+  // Verify certificate and hostname by default. sslmode=require is encrypted but intentionally unverified for compatibility.
+  const client = new pg.Client({ connectionString: url, ssl: await databaseSsl(url), connectionTimeoutMillis: 5000 });
   try {
     await client.connect();
   } catch (e) {

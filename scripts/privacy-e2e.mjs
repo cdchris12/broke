@@ -51,7 +51,7 @@ await new Promise((r) => proxy.listen(PROXY, "127.0.0.1", r));
 // Chat as the browser does, but with Host :3999 so the MCP callback goes through the proxy.
 const chat = (cookie, q) =>
   new Promise((resolve, reject) => {
-    const r = http.request({ host: "127.0.0.1", port: APP, path: "/api/assistant", method: "POST", headers: { host: `127.0.0.1:${PROXY}`, cookie, "content-type": "application/json" } }, (res) => {
+    const r = http.request({ host: "127.0.0.1", port: APP, path: "/api/assistant", method: "POST", headers: { host: `127.0.0.1:${PROXY}`, origin: `http://127.0.0.1:${PROXY}`, cookie, "content-type": "application/json" } }, (res) => {
       let text = "";
       res.on("data", (c) => (text += c));
       res.on("end", () => resolve({ status: res.statusCode, text }));
@@ -70,7 +70,7 @@ try {
   const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
   const { data: s } = await anon.auth.signInWithPassword({ email, password });
   const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session)).toString("base64url")}`;
-  const link = await fetch(`http://127.0.0.1:${APP}/api/plaid/sandbox`, { method: "POST", headers: { cookie } });
+  const link = await fetch(`http://127.0.0.1:${APP}/api/plaid/sandbox`, { method: "POST", headers: { cookie, origin: `http://127.0.0.1:${APP}` } });
   console.log("sandbox bank:", link.status);
   for (let i = 0; i < 30; i++) {
     const { count: n } = await admin.from("transactions").select("id", { count: "exact", head: true }).eq("user_id", uid);
@@ -126,7 +126,7 @@ try {
   const off = await chat(cookie, "How much did I spend?");
   check(off.status === 403, `Off: chat refused (${off.status} ${off.text})`);
   check(captured.length === 0 && claudeProcs() <= procs, "Off: no CLI started and no tool called");
-  const ci = await fetch(`http://127.0.0.1:${APP}/api/checkins`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ refresh: true }) }).then((r) => r.json());
+  const ci = await fetch(`http://127.0.0.1:${APP}/api/checkins`, { method: "POST", headers: { cookie, origin: `http://127.0.0.1:${APP}`, "content-type": "application/json" }, body: JSON.stringify({ refresh: true }) }).then((r) => r.json());
   check(ci.summary === null && ci.provider === null, "Off: check-in written from plain facts, no model");
 } finally {
   await admin.auth.admin.deleteUser(uid);

@@ -1,70 +1,189 @@
-# broke
+<img src="assets/icon.svg" width="64" height="64" alt="">
 
-See where your money goes, get a plan for it, and ask your own AI about it. Your bank data stays in your own database.
+# broke, self-hosted with Docker
 
-Next.js 15, Supabase, Plaid. Free to run. AI uses the app you already pay for, with no API keys.
+See where your money goes, get a plan for it, and ask your own AI about it. Your financial rows stay in your own [Supabase](https://supabase.com) project. This repository adds a security-reviewed Docker deployment for [nextwork-projects/broke](https://github.com/nextwork-projects/broke).
 
-## Run it on your computer
+The app uses Next.js 15, Supabase Auth and Postgres, Plaid and other optional bank feeds. AI can use OpenRouter, an AI app on your computer, or a local Ollama model.
 
-The easiest way. Needs [Node.js](https://nodejs.org) and [git](https://git-scm.com/downloads). On Mac or Linux:
+## Quick start
+
+### 1. Prepare Supabase
+
+Create a [Supabase project](https://supabase.com/dashboard/new), then collect:
+
+- Project URL and publishable key under **Project Settings, API Keys**.
+- A secret key on the same page. This is the `SUPABASE_SERVICE_ROLE_KEY`. Never expose it as `NEXT_PUBLIC_`.
+- The **Session pooler** URI under **Connect**. Replace `[YOUR-PASSWORD]` with the database password, URL-encoded if necessary.
+
+Plaid is optional. Manual accounts and statement imports work without it. For test banks, create a [Plaid account](https://dashboard.plaid.com/signup) and use the sandbox secret.
+
+### 2. Configure Docker
+
+Requirements: a current Docker Engine with Docker Compose v2, internet access during builds, and at least 2 GB of free memory for the build.
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Edit `.env`. The four Supabase values are required. Do not commit `.env`.
+
+For a local-only installation, keep `BROKE_BIND_ADDRESS=127.0.0.1`. For the optional Caddy HTTPS setup, set `BROKE_DOMAIN=money.example.com` and point that DNS name at your server.
+
+### 3. Start broke
+
+```bash
+docker compose up -d
+docker compose ps
+docker compose logs -f app
+```
+
+Open [http://localhost:3000](http://localhost:3000). Startup fetches the upstream commit, checks production dependencies, builds the app, applies database migrations, and then starts the web server. The first build can take several minutes.
+
+In Supabase, open **Authentication, URL Configuration**:
+
+- For local use, set **Site URL** to `http://localhost:3000`.
+- For HTTPS, set it to `https://your-domain`.
+- Add the corresponding `/auth/callback` URL to **Redirect URLs**.
+
+Sign in with your email. **Then disable “Allow new users to sign up” under Authentication, Sign In / Providers, Email.** Until you do, anyone who can reach the site can create an account.
+
+## Automatic security updates
+
+Plain `docker compose up -d` is intentionally enough to update the application:
+
+1. `pull_policy: build` rebuilds even when `broke:local` already exists.
+2. BuildKit resolves `BROKE_UPSTREAM_REF`, normally `main`, against the upstream Git repository.
+3. `build.pull: true` refreshes the Node base image.
+4. `no_cache: true` rechecks advisories even when the Git commit has not changed. BuildKit cache mounts reduce repeated downloads and compilation.
+5. The build applies available npm security fixes and fails on high or critical production advisories.
+6. The entrypoint applies pending Supabase migrations before starting Next.js.
+
+BuildKit caches avoid repeating unchanged downloads and compilation. A failed build leaves the old container and its local image available. Financial data is in Supabase, not in the container.
+
+For a reproducible or more controlled deployment, set `BROKE_UPSTREAM_REF` to a reviewed full commit SHA. For offline recovery with the existing image:
+
+```bash
+docker compose up -d --no-build
+```
+
+The Compose files in this deployment repository are not rewritten by the app container. Run `git pull` in this repository when you want deployment-wrapper updates too. For an unattended server, schedule the same Compose command daily with systemd or cron.
+
+Read [Updates and rollback](docs/self-hosting.md#updates-and-rollback) for audit failures, pinning, and recovery.
+
+## Put it behind HTTPS
+
+Caddy is included as an optional overlay. It obtains and renews certificates, preserves the public origin for sign-in callbacks, and streams AI responses.
+
+1. Point DNS at the Docker host and allow inbound TCP ports 80 and 443. UDP 443 enables HTTP/3.
+2. Set `BROKE_DOMAIN` in `.env`.
+3. Start both services:
+
+```bash
+docker compose -f compose.yaml -f compose.caddy.yaml up -d
+```
+
+The app still publishes on `127.0.0.1:3000` by default. Only Caddy needs public ports. Set Supabase's Site URL and redirect URL to the HTTPS address before signing in.
+
+Another reverse proxy works too. It must pass the public `Host`, `X-Forwarded-Host`, and `X-Forwarded-Proto`, allow five-minute streaming requests, and disable response buffering for AI routes.
+
+## Secrets and configuration
+
+The default is Compose environment interpolation from `.env`. For Docker file-based secrets:
+
+```bash
+mkdir -p secrets
+chmod 700 secrets
+# Put one value in each file, with no surrounding quotes.
+chmod 600 secrets/supabase_service_role_key secrets/supabase_db_url
+```
+
+Set host paths in `.env`:
+
+```dotenv
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_DB_URL=
+SUPABASE_SERVICE_ROLE_KEY_FILE=./secrets/supabase_service_role_key
+SUPABASE_DB_URL_FILE=./secrets/supabase_db_url
+```
+
+Then include the secrets overlay:
+
+```bash
+docker compose -f compose.yaml -f compose.secrets.yaml up -d
+```
+
+Every sensitive setting also has a `<NAME>_FILE` runtime equivalent. A file value wins over the plain environment value. The two `NEXT_PUBLIC_SUPABASE_*` values are public browser configuration, so supply their normal values for the build even if the publishable key also uses a file at runtime.
+
+See the [full configuration reference](docs/self-hosting.md#configuration-reference).
+
+## Optional local AI with Ollama
+
+OpenRouter and the **Connect my computer** helper work without extra containers. To keep full-detail prompts inside the Docker network:
+
+```bash
+docker compose -f compose.yaml -f compose.ollama.yaml up -d
+docker compose -f compose.yaml -f compose.ollama.yaml exec ollama ollama pull llama3.1
+```
+
+Select the local model under **Connect your AI**. Models persist in the `ollama_data` volume. Local models can be slower and less accurate. The model download still contacts the model registry.
+
+## Security review
+
+The review covered authentication and route authorization, Supabase row-level security and grants, secret exposure, AI data flow, command execution, OAuth state, dependency advisories, reverse-proxy behavior, and container privileges. The Docker image runs as a non-root user with a read-only root filesystem, no Linux capabilities, `no-new-privileges`, resource limits, a health check, and bounded logs.
+
+This is a point-in-time review, not a guarantee or an independent penetration test. Read [SECURITY.md](SECURITY.md) for findings, remaining responsibilities, and reporting.
+
+## Operations
+
+```bash
+# Status and liveness
+docker compose ps
+curl --fail http://127.0.0.1:3000/api/health
+
+# Logs, without printing .env
+docker compose logs --tail=100 app
+
+# Update and restart
+docker compose up -d
+
+# Stop, preserving Supabase and named volumes
+docker compose down
+```
+
+Use one app replica. Some short-lived AI and sync state is in process memory. Bank syncs are triggered by an open browser, not a separate scheduler. Back up Supabase using its own backup tools and keep a secure copy of `.env` and secret files.
+
+The [self-hosting guide](docs/self-hosting.md) covers upgrades, backups, custom proxies, every bank provider, AI networking, health checks, troubleshooting, and removal.
+
+## Desktop development without Docker
+
+The upstream installer remains available on macOS and Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nextwork-projects/broke/main/install.sh | sh
 ```
 
-This puts broke in `~/broke` and opens a setup page. Paste in your keys there, one step at a time:
+Or clone the app, install Node.js 22.18 or newer, and run `npm run app`. The setup page can write local keys on localhost.
 
-1. **Supabase** (free): your database and sign-in.
-2. **Plaid** (free for test banks): your bank connection.
-3. **AI** (optional): broke finds Claude Code, Codex, Gemini CLI, opencode or a local model on your computer. Or connect OpenRouter in one click.
-
-To start it again: open a new Terminal window and type `broke`.
-
-On Windows: `git clone https://github.com/nextwork-projects/broke`, then `npm run app` in that folder.
-
-## Put it online
-
-Use it from your phone, on a site only you own.
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnextwork-projects%2Fbroke&project-name=broke&repository-name=broke&env=NEXT_PUBLIC_SUPABASE_URL%2CNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY%2CSUPABASE_SERVICE_ROLE_KEY%2CSUPABASE_DB_URL%2CPLAID_CLIENT_ID%2CPLAID_SECRET%2CPLAID_ENV&envDescription=Your+Supabase+project+and+Plaid+keys.+Only+your+copy+of+broke+sees+them.&envLink=https%3A%2F%2Fgithub.com%2Fnextwork-projects%2Fbroke%23put-it-online&envDefaults=%7B%22PLAID_ENV%22%3A%22sandbox%22%7D)
-
-1. Create a free [Supabase](https://supabase.com/dashboard/new) project and get [Plaid keys](https://dashboard.plaid.com/developers/keys).
-2. Press the button and paste them in. `SUPABASE_DB_URL` is under Supabase, Connect, Session pooler. broke creates its tables as it builds.
-3. Open your new site. It shows one step to do in Supabase before your first sign-in.
-4. Sign in once, then turn off "Allow new users to sign up" under Authentication, Sign In / Providers, so nobody else can use your copy.
-
-**AI on an online copy:** connect OpenRouter in one click. Or, to use your Claude or opencode plan, press **Connect my computer** on Connect your AI and run the command it gives you. Your AI login stays on your computer. AI answers while that command is running.
-
-## Improve it
-
-broke is yours to change. Open the folder and tell your AI app what you want:
+Useful checks in this repository:
 
 ```bash
-cd ~/broke && claude
+npm ci
+npm run lint
+npx tsc --noEmit
+npm run build
+npm audit
+node src/lib/format.test.ts
+node src/lib/llm/config.test.ts
 ```
 
-`CLAUDE.md` tells it the privacy rules. Run `npm run dev` to see changes as they happen. On an online copy, `git push` publishes them.
+## Privacy and banks
 
-**Get the latest broke:** it updates itself each time you start it (`broke`, or the install command), as long as you haven't changed its code. With your own changes, run `npm run update`. To turn auto-update off, start it with `BROKE_NO_AUTO_UPDATE=1`. On an online copy there's nothing to install: in your GitHub repo open Actions, Update broke, Run workflow, and Vercel rebuilds your site. Your changes stay either way.
+Cloud AI receives a summary with rounded amounts and tokenized names. Full detail goes only to a local model. AI can be disabled in Settings.
 
-If you make something others would want, send a pull request.
-
-## Banks
-
-**Banks in other countries (all optional, keys on the Setup page):** Plaid (US, Canada), Akahu (New Zealand), Enable Banking (UK, Europe), Basiq (Australia), Belvo (Brazil). Each shows only for that country. Enable Banking, Basiq and Belvo are built from their public docs and tested against stand-ins, so test against the vendor's sandbox before relying on them. Anywhere else, people import a CSV, OFX, QIF or PDF statement.
-
-In test mode, press **Use a test bank**, or pick any bank in Plaid Link with username `user_good` and password `pass_good`.
-
-## How AI stays private
-
-Every AI path goes through one gate. A cloud model gets a summary: rounded amounts, names replaced by tokens. Full detail goes only to a local model. You can turn AI off in Settings. Each answer runs with no way to change your data.
-
-## Scripts
-
-- `npm run migrate`: apply database changes now. They also apply on start.
-- `node --env-file=.env --env-file-if-exists=.env.local scripts/e2e-sandbox.mjs`: throwaway user, test bank, every page, user deleted.
-- `node src/lib/format.test.ts` and `node src/lib/llm/config.test.ts`: unit checks.
+Plaid supports the US and Canada. Optional feeds also support Akahu in New Zealand, Enable Banking in the UK and Europe, Basiq in Australia, and Belvo in Brazil. CSV, OFX, QIF, and PDF statement imports are available elsewhere. Verify each provider's sandbox and production terms before connecting real accounts.
 
 ## Licence
 
-MIT.
+MIT. See [LICENSE](LICENSE).

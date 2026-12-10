@@ -10,6 +10,7 @@ import { cardReferralSection } from "@/lib/cards-data";
 import { akahuTokens } from "@/lib/providers";
 import { akahuGet } from "@/lib/providers/akahu";
 import { countryOf } from "@/lib/countries";
+import { sameOriginRequest } from "@/lib/request-security";
 
 export type StepStatus = "done" | "todo" | "error" | "optional";
 export type Part = string | { href: string; label: string };
@@ -241,8 +242,8 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
     codes,
     {
       id: "local", kind: "more",
-      title: "Local model (private, free)",
-      what: "Runs an AI model on this computer with Ollama. Slower, but nothing leaves your machine.",
+      title: "Local or OpenAI-compatible model",
+      what: "Use Ollama, LM Studio, llmman or a provider you trust. Summary only is the default. Full detail goes only to this provider when you choose it.",
       status: localRow?.ready ? "done" : "optional",
       note: localRow?.ready ? "Ready." : local.reachable ? "Ollama is running but has no models yet." : undefined,
       steps: localRow?.ready
@@ -251,7 +252,12 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
           ? [["Download a model (a few GB) with the command below, then press Check again."]]
           : [["Install ", { href: "https://ollama.com/download", label: "Ollama" }, " and open it."], ["Download a model with the command below, then press Check again."]],
       command: localRow?.ready ? undefined : "ollama pull llama3.1",
-      fields: fields(env, ["LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL"], { LOCAL_LLM_BASE_URL: { placeholder: "http://localhost:11434/v1" }, LOCAL_LLM_MODEL: { placeholder: "llama3.1" } }),
+      fields: fields(env, ["OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_MODEL", "OPENAI_COMPATIBLE_NAME", "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL"], {
+        OPENAI_COMPATIBLE_BASE_URL: { placeholder: "http://host.docker.internal:8080/v1" },
+        OPENAI_COMPATIBLE_MODEL: { placeholder: "your-model-id" },
+        LOCAL_LLM_BASE_URL: { placeholder: "http://localhost:11434/v1" },
+        LOCAL_LLM_MODEL: { placeholder: "llama3.1" },
+      }),
     },
     ...(ref
       ? [{
@@ -310,15 +316,7 @@ export async function writeGate(req: Request): Promise<string | null> {
 
 /** The request came from a page on this site: Origin matches Host, and the browser didn't flag it cross-site. */
 export function sameOrigin(req: Request) {
-  const host = req.headers.get("host") ?? "";
-  const origin = req.headers.get("origin");
-  try {
-    if (!origin || new URL(origin).host !== host) return false;
-  } catch {
-    return false;
-  }
-  const site = req.headers.get("sec-fetch-site");
-  return !site || site === "same-origin";
+  return sameOriginRequest(req);
 }
 
 /** The page request came from this computer: the same Host check writeGate uses for saving keys. */

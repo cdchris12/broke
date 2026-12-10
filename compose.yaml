@@ -1,0 +1,102 @@
+name: broke
+
+services:
+  app:
+    image: broke:local
+    pull_policy: build
+    build:
+      context: .
+      pull: true
+      no_cache: ${BROKE_NO_CACHE:-true}
+      args:
+        BROKE_NODE_IMAGE: ${BROKE_NODE_IMAGE:-node:24-bookworm-slim}
+        BROKE_UPSTREAM_REPOSITORY: ${BROKE_UPSTREAM_REPOSITORY:-https://github.com/nextwork-projects/broke.git}
+        BROKE_UPSTREAM_REF: ${BROKE_UPSTREAM_REF:-main}
+        BROKE_AUDIT_LEVEL: ${BROKE_AUDIT_LEVEL:-high}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env}
+    restart: unless-stopped
+    init: true
+    environment:
+      BROKE_HOSTED: ${BROKE_HOSTED:-1}
+      BROKE_MIGRATE_ON_START: ${BROKE_MIGRATE_ON_START:-1}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:-}
+      SUPABASE_DB_CA_FILE: ${SUPABASE_DB_CA_FILE:-/app/supabase-ca.crt}
+      SUPABASE_DB_CA_CERT: ${SUPABASE_DB_CA_CERT:-}
+      BROKE_COUNTRY: ${BROKE_COUNTRY:-}
+      PLAID_CLIENT_ID: ${PLAID_CLIENT_ID:-}
+      PLAID_SECRET: ${PLAID_SECRET:-}
+      PLAID_ENV: ${PLAID_ENV:-sandbox}
+      PLAID_PRODUCTS: ${PLAID_PRODUCTS:-transactions}
+      PLAID_COUNTRY_CODES: ${PLAID_COUNTRY_CODES:-US}
+      AKAHU_APP_TOKEN: ${AKAHU_APP_TOKEN:-}
+      AKAHU_USER_TOKEN: ${AKAHU_USER_TOKEN:-}
+      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
+      ENABLE_BANKING_PRIVATE_KEY: ${ENABLE_BANKING_PRIVATE_KEY:-}
+      ENABLE_BANKING_BASE: ${ENABLE_BANKING_BASE:-}
+      BASIQ_API_KEY: ${BASIQ_API_KEY:-}
+      BASIQ_BASE: ${BASIQ_BASE:-}
+      BASIQ_CONSENT_URL: ${BASIQ_CONSENT_URL:-}
+      BELVO_SECRET_ID: ${BELVO_SECRET_ID:-}
+      BELVO_SECRET_PASSWORD: ${BELVO_SECRET_PASSWORD:-}
+      BELVO_ENV: ${BELVO_ENV:-sandbox}
+      BELVO_TERMS_URL: ${BELVO_TERMS_URL:-}
+      BELVO_BASE: ${BELVO_BASE:-}
+      BELVO_WIDGET_URL: ${BELVO_WIDGET_URL:-}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      OPENAI_COMPATIBLE_BASE_URL: ${OPENAI_COMPATIBLE_BASE_URL:-}
+      OPENAI_COMPATIBLE_API_KEY: ${OPENAI_COMPATIBLE_API_KEY:-}
+      OPENAI_COMPATIBLE_MODEL: ${OPENAI_COMPATIBLE_MODEL:-}
+      OPENAI_COMPATIBLE_NAME: ${OPENAI_COMPATIBLE_NAME:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENROUTER_BASE: ${OPENROUTER_BASE:-}
+      ALLOW_SETUP_WRITES: ${ALLOW_SETUP_WRITES:-0}
+      DEV_LOGIN_EMAIL: ${DEV_LOGIN_EMAIL:-}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY_FILE: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY_FILE:-}
+      SUPABASE_SERVICE_ROLE_KEY_FILE: ${SUPABASE_SERVICE_ROLE_KEY_FILE:-}
+      SUPABASE_DB_URL_FILE: ${SUPABASE_DB_URL_FILE:-}
+      SUPABASE_DB_CA_CERT_FILE: ${SUPABASE_DB_CA_CERT_FILE:-}
+      PLAID_CLIENT_ID_FILE: ${PLAID_CLIENT_ID_FILE:-}
+      PLAID_SECRET_FILE: ${PLAID_SECRET_FILE:-}
+      AKAHU_APP_TOKEN_FILE: ${AKAHU_APP_TOKEN_FILE:-}
+      AKAHU_USER_TOKEN_FILE: ${AKAHU_USER_TOKEN_FILE:-}
+      ENABLE_BANKING_PRIVATE_KEY_FILE: ${ENABLE_BANKING_PRIVATE_KEY_FILE:-}
+      OPENAI_COMPATIBLE_API_KEY_FILE: ${OPENAI_COMPATIBLE_API_KEY_FILE:-}
+      OPENAI_API_KEY_FILE: ${OPENAI_API_KEY_FILE:-}
+      BASIQ_API_KEY_FILE: ${BASIQ_API_KEY_FILE:-}
+      BELVO_SECRET_ID_FILE: ${BELVO_SECRET_ID_FILE:-}
+      BELVO_SECRET_PASSWORD_FILE: ${BELVO_SECRET_PASSWORD_FILE:-}
+    ports:
+      - "${BROKE_BIND_ADDRESS:-127.0.0.1}:${BROKE_PORT:-3000}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=256m,mode=0700,uid=1000,gid=1000
+      - /home/node/.broke:size=64m,mode=0700,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${BROKE_MEMORY_LIMIT:-1g}
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)throw new Error(String(r.status))}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

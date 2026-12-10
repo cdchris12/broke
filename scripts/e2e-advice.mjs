@@ -19,7 +19,7 @@ for (const country of ["US", "GB"]) {
     const { data: s } = await anon.auth.signInWithPassword({ email, password });
     const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session)).toString("base64url")}`;
     for (const q of ["Should I be using an HSA?", "I want to save a deposit for my first home. Where should I keep it?"]) {
-      const res = await fetch(BASE + "/api/assistant", { method: "POST", headers: { cookie }, body: JSON.stringify({ provider: "claude", messages: [{ role: "user", content: q }] }) });
+      const res = await fetch(BASE + "/api/assistant", { method: "POST", headers: { cookie, origin: BASE }, body: JSON.stringify({ provider: "claude", messages: [{ role: "user", content: q }] }) });
       const text = (await res.text()).replace(/\n?\u001e\S+\n/g, "").trim();
       const ask = text.match(/```ask\s*\n([\s\S]*?)```/)?.[1];
       console.log(`\n[${country}] > ${q}  (${res.status})\n${text.slice(0, 900)}`);

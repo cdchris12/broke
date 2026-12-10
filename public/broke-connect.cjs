@@ -59,7 +59,7 @@ function runOpencode(job, onText, stop) {
   if (!model) return Promise.resolve(false);
   const child = spawn(findBin("opencode"), ["run", job.prompt, "--format", "json", "--print-logs", "--log-level", "ERROR", "-m", model], { cwd: WORK, env: OPENCODE_ENV, stdio: ["ignore", "pipe", "pipe"] });
   stop(() => child.kill());
-  let wrote = false, buf = "";
+  let wrote = false, buf = "", session = "";
   // A rate limit or sign-in error: opencode would wait forever, so stop it and say why.
   child.stderr.on("data", (d) => {
     const t = d.toString();
@@ -74,11 +74,16 @@ function runOpencode(job, onText, stop) {
       let ev = null;
       try { ev = JSON.parse(buf.slice(0, nl)); } catch {}
       buf = buf.slice(nl + 1);
+      session ||= ev?.sessionID || "";
       if (ev?.type === "text" && ev.part?.text) { onText((wrote ? "\n\n" : "") + ev.part.text); wrote = true; }
       if (ev?.type === "step_finish" && ev.part?.reason !== "tool-calls") child.kill(); // opencode doesn't exit by itself
     }
   });
-  return new Promise((res) => child.on("close", () => res(wrote)));
+  return new Promise((res) => child.on("close", () => {
+    // Match the local runner's temporary-chat promise: opencode otherwise retains the financial summary.
+    if (session) execFile(findBin("opencode"), ["session", "delete", session], { env: OPENCODE_ENV, timeout: 8000 }, () => {});
+    res(wrote);
+  }));
 }
 
 async function main() {

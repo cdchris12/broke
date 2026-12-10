@@ -1,0 +1,54 @@
+name: Docker security and smoke test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+      SUPABASE_SERVICE_ROLE_KEY: sb_secret_example
+      SUPABASE_DB_URL: postgresql://postgres.example:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+      BROKE_MIGRATE_ON_START: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate every Compose overlay
+        env:
+          BROKE_DOMAIN: money.example.com
+          SUPABASE_SERVICE_ROLE_KEY_FILE: ./secrets/supabase_service_role_key
+          SUPABASE_DB_URL_FILE: ./secrets/supabase_db_url
+        run: |
+          mkdir -p secrets
+          printf '%s\n' "$SUPABASE_SERVICE_ROLE_KEY" > secrets/supabase_service_role_key
+          printf '%s\n' "$SUPABASE_DB_URL" > secrets/supabase_db_url
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.secrets.yaml config --quiet
+          docker compose -f compose.yaml -f compose.caddy.yaml config --quiet
+          docker compose -f compose.yaml -f compose.ollama.yaml config --quiet
+      - name: Build latest upstream and start with plain compose up
+        run: docker compose up -d
+      - name: Check health, headers and isolation
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health && break; sleep 2; done
+          curl -fsSI http://127.0.0.1:3000/api/health | grep -i '^x-content-type-options: nosniff'
+          curl -fsSI http://127.0.0.1:3000/api/health | grep -i '^x-frame-options: DENY'
+          test "$(docker compose exec -T app id -u)" = "1000"
+          test "$(docker inspect broke-app-1 --format '{{.HostConfig.ReadonlyRootfs}}')" = "true"
+          docker compose exec -T app cat /app/.broke-upstream-revision
+          docker compose ps
+      - name: Run plain up again to verify the automatic update path
+        run: docker compose up -d
+      - name: Stop
+        if: always()
+        run: docker compose down
