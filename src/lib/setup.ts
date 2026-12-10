@@ -242,8 +242,8 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
     codes,
     {
       id: "local", kind: "more",
-      title: "Local model (private, free)",
-      what: "Runs an AI model on this computer with Ollama. Slower, but nothing leaves your machine.",
+      title: "Local or OpenAI-compatible model",
+      what: "Use Ollama, LM Studio, llmman or a provider you trust. Summary only is the default. Full detail goes only to this provider when you choose it.",
       status: localRow?.ready ? "done" : "optional",
       note: localRow?.ready ? "Ready." : local.reachable ? "Ollama is running but has no models yet." : undefined,
       steps: localRow?.ready
@@ -252,7 +252,12 @@ export async function setupStatus(signedIn: boolean): Promise<SetupStatus> {
           ? [["Download a model (a few GB) with the command below, then press Check again."]]
           : [["Install ", { href: "https://ollama.com/download", label: "Ollama" }, " and open it."], ["Download a model with the command below, then press Check again."]],
       command: localRow?.ready ? undefined : "ollama pull llama3.1",
-      fields: fields(env, ["LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL"], { LOCAL_LLM_BASE_URL: { placeholder: "http://localhost:11434/v1" }, LOCAL_LLM_MODEL: { placeholder: "llama3.1" } }),
+      fields: fields(env, ["OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_MODEL", "OPENAI_COMPATIBLE_NAME", "LOCAL_LLM_BASE_URL", "LOCAL_LLM_MODEL"], {
+        OPENAI_COMPATIBLE_BASE_URL: { placeholder: "http://host.docker.internal:8080/v1" },
+        OPENAI_COMPATIBLE_MODEL: { placeholder: "your-model-id" },
+        LOCAL_LLM_BASE_URL: { placeholder: "http://localhost:11434/v1" },
+        LOCAL_LLM_MODEL: { placeholder: "llama3.1" },
+      }),
     },
     ...(ref
       ? [{

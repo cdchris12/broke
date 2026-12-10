@@ -8,7 +8,7 @@ import { bankEvent, levelFor, mask, modeOf, newNames, ph, planSummary, unmask, u
 
 // The one gate every AI path goes through: chat, the MCP tools route, check-ins and the money plan.
 // The mode lives in user_metadata.ai_mode. Off: no model call at all. Summary only: the default, and all a cloud
-// model ever gets. On this Mac only: full detail, but only for the local model.
+// model ever gets. Full detail: only for the local or custom OpenAI-compatible provider.
 
 type Who = Pick<User, "user_metadata"> | null | undefined;
 export const aiMode = (user: Who): AiMode => modeOf(user?.user_metadata);

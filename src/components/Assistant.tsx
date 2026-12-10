@@ -284,7 +284,7 @@ function Panel(props: {
             <p>AI is off. Nothing goes to a model.</p>
           ) : (
             <>
-              <p>{aiMode === "local" && provider === "local" ? "Runs on this Mac" : aiMode === "local" ? "Sees a summary of your money. Full detail is for the local model only." : "Sees a summary of your money"}</p>
+              <p>{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your custom provider"} gets full detail` : aiMode === "local" ? "Sees a summary of your money. Full detail is for the local or custom provider." : "Sees a summary of your money"}</p>
               <p>Temporary chat: not saved</p>
               {current?.ready && isSmall(provider, choice?.model ?? (provider === "local" ? current.model : null)) && <p className="text-ink">{QUALITY_NOTE}</p>}
             </>
@@ -304,7 +304,7 @@ function Panel(props: {
             <div className="pt-6 space-y-5">
               <div className="space-y-1.5">
                 <p className="text-xl font-semibold tracking-tight">Ask anything about your money</p>
-                <p className="text-muted">{aiMode === "local" && provider === "local" ? "I read your accounts, transactions and bills on this Mac." : "I see monthly totals and rounded amounts, not your transactions."} Keep using the app while we talk.</p>
+                <p className="text-muted">{aiMode === "local" && provider === "local" ? `${current?.label ?? "Your custom provider"} reads your accounts, transactions and bills.` : "I see monthly totals and rounded amounts, not your transactions."} Keep using the app while we talk.</p>
               </div>
               <div className="grid gap-2">
                 {SUGGESTIONS.map(({ icon: Icon, q }) => (

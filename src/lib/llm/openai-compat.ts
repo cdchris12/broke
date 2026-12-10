@@ -5,7 +5,7 @@ import type { ChatMessage, Emit, Tool } from "@/lib/llm/shared";
 
 type Msg = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
-// One adapter for every OpenAI-compatible API: OpenRouter, Ollama, LM Studio.
+// One adapter for every OpenAI-compatible API: OpenRouter, Ollama, LM Studio, llmman and custom providers.
 export async function runOpenAICompat({
   client, model, label, system, messages, tools, emit, signal,
 }: { client: OpenAI; model: string; label: string; system: string; messages: ChatMessage[]; tools: Tool[]; emit: Emit; signal?: AbortSignal }) {
