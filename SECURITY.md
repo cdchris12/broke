@@ -134,6 +134,7 @@ The repository checks include:
 - `npm audit` and `npm audit --omit=dev`, both reporting zero vulnerabilities after updates.
 - All pure `src/**/*.test.ts` test files, including new origin, TLS, and plan-prompt regression tests.
 - `git diff --check`, shell and JavaScript syntax checks.
+- A live PostgreSQL STARTTLS handshake with the pinned Supabase CA, returning `Verify return code: 0 (ok)`.
 - Compose rendering, image build, and runtime smoke checks where Docker is available.
 
 Available live tests, requiring throwaway Supabase users and sandbox credentials:
