@@ -135,7 +135,7 @@ The repository checks include:
 - All pure `src/**/*.test.ts` test files, including new origin, TLS, and plan-prompt regression tests.
 - `git diff --check`, shell and JavaScript syntax checks.
 - A live PostgreSQL STARTTLS handshake with the pinned Supabase CA, returning `Verify return code: 0 (ok)`.
-- Compose rendering, image build, and runtime smoke checks where Docker is available.
+- Compose rendering for every overlay and [GitHub Actions run 48507914210](https://github.com/cdchris12/broke/actions/runs/48507914210): two consecutive plain `docker compose up -d` builds, health and header checks, UID 1000, a read-only root filesystem, and the expected upstream revision.
 
 Available live tests, requiring throwaway Supabase users and sandbox credentials:
 
