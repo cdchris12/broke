@@ -10,6 +10,7 @@ import { cardReferralSection } from "@/lib/cards-data";
 import { akahuTokens } from "@/lib/providers";
 import { akahuGet } from "@/lib/providers/akahu";
 import { countryOf } from "@/lib/countries";
+import { sameOriginRequest } from "@/lib/request-security";
 
 export type StepStatus = "done" | "todo" | "error" | "optional";
 export type Part = string | { href: string; label: string };
@@ -310,15 +311,7 @@ export async function writeGate(req: Request): Promise<string | null> {
 
 /** The request came from a page on this site: Origin matches Host, and the browser didn't flag it cross-site. */
 export function sameOrigin(req: Request) {
-  const host = req.headers.get("host") ?? "";
-  const origin = req.headers.get("origin");
-  try {
-    if (!origin || new URL(origin).host !== host) return false;
-  } catch {
-    return false;
-  }
-  const site = req.headers.get("sec-fetch-site");
-  return !site || site === "same-origin";
+  return sameOriginRequest(req);
 }
 
 /** The page request came from this computer: the same Host check writeGate uses for saving keys. */

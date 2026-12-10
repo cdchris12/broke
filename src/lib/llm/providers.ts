@@ -18,8 +18,15 @@ export const isHosted = () => process.env.BROKE_HOSTED === "1" || !!process.env.
 
 /** What this user can pick: their OpenRouter connection, plus what this computer has, or when hosted what their helper offers. */
 export async function providersFor(userId: string, fresh = false): Promise<ProviderInfo[]> {
-  const [key, here] = await Promise.all([keyOf(userId).catch(() => null), isHosted() ? helperProviders(userId).catch(() => []) : aiProviders(fresh)]);
-  return [openRouterInfo(!!key), ...here];
+  const hosted = isHosted();
+  // A hosted container has no desktop CLIs, but an explicitly configured Ollama or LM Studio service is still local.
+  // Keep full-detail prompts off cloud models, and avoid a pointless localhost probe on serverless hosted copies.
+  const [key, here, local] = await Promise.all([
+    keyOf(userId).catch(() => null),
+    hosted ? helperProviders(userId).catch(() => []) : aiProviders(fresh),
+    hosted && process.env.LOCAL_LLM_BASE_URL ? aiProviders(fresh).then((all) => all.filter((p) => p.id === "local")) : [],
+  ]);
+  return [openRouterInfo(!!key), ...here, ...local];
 }
 
 /** The client and model for a provider that speaks the OpenAI API: OpenRouter (their key) or the local model. */

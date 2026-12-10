@@ -56,9 +56,9 @@ export async function POST(request: Request) {
   const tools = makeTools(supabase, profile, user.id, level);
   // In summary mode the model sees placeholders for every known name, even in the user's own words and earlier replies.
   const sent = names ? maskMessages(messages, names) : messages;
-  // The broke MCP server calls back on loopback, on the port the request came in on (the Host header's, so a local
-  // proxy such as scripts/privacy-e2e.mjs sees the tool calls), whatever host name the browser used.
-  const port = new URL(`http://${request.headers.get("host") ?? "x"}`).port || new URL(request.url).port || 3000;
+  // The broke MCP server calls back on loopback. Docker can publish a different host port, so its explicit
+  // internal PORT wins. Desktop proxies keep using the request Host port for their tool-call assertions.
+  const port = process.env.PORT || new URL(`http://${request.headers.get("host") ?? "x"}`).port || new URL(request.url).port || 3000;
   const baseUrl = `http://127.0.0.1:${port}`;
 
   const encoder = new TextEncoder();

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { sameOriginRequest } from "@/lib/request-security";
 
 // Same rule as lib/setup.ts isSet (kept inline: middleware can't import server-only code).
 const isSet = (v?: string) => !!v && !/^your[_-]|your-project|YOUR-PASSWORD/.test(v);
@@ -12,6 +13,10 @@ const toSetup = (request: NextRequest) => {
 
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // Bearer-only agent/helper routes and OAuth callbacks are outside this middleware. Every cookie-authenticated
+  // mutation gets the same CSRF check, including routes that rely on SameSite=Lax today.
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && (path.startsWith("/api/") || path.startsWith("/auth/")) && !sameOriginRequest(request))
+    return NextResponse.json({ error: "Request didn't come from this page." }, { status: 403 });
   const isSetupPath = path.startsWith("/setup") || path.startsWith("/api/setup");
   const supabaseReady =
     isSet(process.env.NEXT_PUBLIC_SUPABASE_URL) && isSet(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) && isSet(process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -25,6 +30,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { secure: process.env.NODE_ENV === "production", sameSite: "lax" },
       cookies: {
         getAll() {
           return request.cookies.getAll();

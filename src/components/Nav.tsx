@@ -111,7 +111,7 @@ export function TimeZoneCookie() {
   useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!tz || document.cookie.split("; ").includes(`tz=${tz}`)) return;
-    document.cookie = `tz=${tz}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `tz=${tz}; path=/; max-age=31536000; samesite=lax${window.location.protocol === "https:" ? "; secure" : ""}`;
     router.refresh();
   }, [router]);
   return null;
