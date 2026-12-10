@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
+ARG BROKE_NODE_IMAGE=node:24-bookworm-slim
 # Resolve the Git ref on every Compose build. A moving branch therefore updates on
 # plain `docker compose up -d` with pull_policy: build, while a commit SHA stays reproducible.
-FROM node:24-bookworm-slim AS source
+FROM ${BROKE_NODE_IMAGE} AS source
 ARG BROKE_UPSTREAM_REPOSITORY=https://github.com/nextwork-projects/broke.git
 ARG BROKE_UPSTREAM_REF=main
 ADD --keep-git-dir=true ${BROKE_UPSTREAM_REPOSITORY}#${BROKE_UPSTREAM_REF} /app
@@ -15,7 +16,7 @@ RUN --mount=type=cache,target=/root/.npm node /tmp/prepare-upstream.mjs \
     && npm install --package-lock-only --ignore-scripts \
     && npm audit fix --package-lock-only --ignore-scripts
 
-FROM node:24-bookworm-slim AS dependencies
+FROM ${BROKE_NODE_IMAGE} AS dependencies
 WORKDIR /app
 COPY --from=source /app/package.json /app/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -55,7 +56,7 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
 RUN --mount=type=cache,target=/root/.npm --mount=type=cache,target=/app/.next/cache \
     npm audit --omit=dev --audit-level=$BROKE_AUDIT_LEVEL && npm run build && npm prune --omit=dev
 
-FROM node:24-bookworm-slim AS runner
+FROM ${BROKE_NODE_IMAGE} AS runner
 LABEL org.opencontainers.image.title="broke" \
       org.opencontainers.image.description="Private personal finance on your own Supabase project" \
       org.opencontainers.image.source="https://github.com/nextwork-projects/broke" \

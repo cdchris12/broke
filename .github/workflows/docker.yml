@@ -47,6 +47,8 @@ jobs:
           test "$(docker inspect broke-app-1 --format '{{.HostConfig.ReadonlyRootfs}}')" = "true"
           docker compose exec -T app cat /app/.broke-upstream-revision
           docker compose ps
+      - name: Run plain up again to verify the automatic update path
+        run: docker compose up -d
       - name: Stop
         if: always()
         run: docker compose down

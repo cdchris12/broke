@@ -69,6 +69,16 @@ Keep the pooler hostname in `SUPABASE_DB_URL`. Node verifies that hostname again
 
 Builds require network access even when the commit has not changed, because Compose checks base images and BuildKit resolves the Git ref. An unreachable registry or repository fails the build. It does not erase the existing container.
 
+### Schedule regular updates
+
+Updates apply only when Compose runs. For an unattended server, run the same command daily from a systemd timer or cron. This cron example uses `flock` to avoid overlapping builds. Adjust the repository and binary paths for your host, and direct logs somewhere with rotation:
+
+```cron
+17 4 * * * cd /opt/broke-docker && /usr/bin/flock -n /tmp/broke-compose.lock /usr/bin/docker compose up -d >> /var/log/broke-update.log 2>&1
+```
+
+Watch failed builds and container health. A daily command is not a monitoring system. Keep automatic database backups and pin a SHA if your change window requires review before every deployment.
+
 ### Check the deployed revision
 
 ```bash
@@ -143,6 +153,9 @@ The two `NEXT_PUBLIC_` values are compiled into the browser bundle. Changing the
 | --- | --- | --- |
 | `BROKE_UPSTREAM_REPOSITORY` | `https://github.com/nextwork-projects/broke.git` | Git source fetched by BuildKit. |
 | `BROKE_UPSTREAM_REF` | `main` | Branch, tag, or commit SHA. Use a full SHA for reproducibility. |
+| `BROKE_NODE_IMAGE` | `node:24-bookworm-slim` | Base image for build and runtime. Pin a digest for reproducibility. |
+| `CADDY_IMAGE` | `caddy:2-alpine` | Optional proxy image. Pin a tag or digest in `.env`. |
+| `OLLAMA_IMAGE` | `ollama/ollama:latest` | Optional local model image. Pin a tag or digest in `.env`. |
 | `BROKE_AUDIT_LEVEL` | `high` | Minimum npm production advisory severity that fails the build. |
 | `BROKE_NO_CACHE` | `true` | Re-run audit/update/build layers every time. npm and Next retain BuildKit cache mounts. |
 | `BROKE_MIGRATE_ON_START` | `1` | Run migrations before Next.js. Keep enabled for normal deployments. |

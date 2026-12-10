@@ -68,7 +68,7 @@ For a reproducible or more controlled deployment, set `BROKE_UPSTREAM_REF` to a 
 docker compose up -d --no-build
 ```
 
-The Compose files in this deployment repository are not rewritten by the app container. Run `git pull` in this repository when you want deployment-wrapper updates too.
+The Compose files in this deployment repository are not rewritten by the app container. Run `git pull` in this repository when you want deployment-wrapper updates too. For an unattended server, schedule the same Compose command daily with systemd or cron.
 
 Read [Updates and rollback](docs/self-hosting.md#updates-and-rollback) for audit failures, pinning, and recovery.
 

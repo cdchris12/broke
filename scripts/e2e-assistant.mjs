@@ -16,7 +16,7 @@ try {
   const anon = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
   const { data: s } = await anon.auth.signInWithPassword({ email, password });
   const cookie = `sb-${ref}-auth-token=base64-${Buffer.from(JSON.stringify(s.session)).toString("base64url")}`;
-  const post = (p, body) => fetch(BASE + p, { method: "POST", redirect: "manual", headers: { cookie }, body: JSON.stringify(body) });
+  const post = (p, body) => fetch(BASE + p, { method: "POST", redirect: "manual", headers: { cookie, origin: BASE }, body: JSON.stringify(body) });
 
   console.log("sandbox:", (await post("/api/plaid/sandbox", {})).status);
   const models = await (await fetch(BASE + "/api/models", { headers: { cookie } })).json();

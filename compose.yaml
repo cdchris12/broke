@@ -9,6 +9,7 @@ services:
       pull: true
       no_cache: ${BROKE_NO_CACHE:-true}
       args:
+        BROKE_NODE_IMAGE: ${BROKE_NODE_IMAGE:-node:24-bookworm-slim}
         BROKE_UPSTREAM_REPOSITORY: ${BROKE_UPSTREAM_REPOSITORY:-https://github.com/nextwork-projects/broke.git}
         BROKE_UPSTREAM_REF: ${BROKE_UPSTREAM_REF:-main}
         BROKE_AUDIT_LEVEL: ${BROKE_AUDIT_LEVEL:-high}
